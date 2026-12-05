@@ -104,6 +104,13 @@ const REPORTS: ReportLink[] = [
     ready: true, group: 'production',
   },
   {
+    href: '/app/reports/society-saree-pending',
+    title: 'Society Saree Pending',
+    description:
+      'Sarees woven for each society against sarees delivered — pending to deliver, with warp given and left per society.',
+    ready: true, group: 'production',
+  },
+  {
     href: '/app/reports/employee-weekly-wages',
     title: 'Employee Weekly Wages',
     description:

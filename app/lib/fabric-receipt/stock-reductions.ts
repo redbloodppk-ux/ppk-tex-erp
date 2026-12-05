@@ -148,6 +148,7 @@ async function reducePavu(
   sb: Sb,
   fabric_quality_id: number,
   metres: number,
+  preferPartyId: number | null = null,
 ): Promise<{ applied: number; forced: number; perBeam: Array<{ beam_id: number | null; cut: number; party_id: number | null; quality_id: number | null }> }> {
   if (metres <= 0) return { applied: 0, forced: 0, perBeam: [] };
 
@@ -172,13 +173,21 @@ async function reducePavu(
 
   // FIFO by given_date then id (oldest beam consumed first), across
   // every fabric_quality_id in the pool.
-  const { data: beams } = await sb
+  const { data: beamRows } = await sb
     .from('jobwork_warp_beam')
     .select('id, total_metres, jobwork_party_id, fabric_quality_id')
     .in('fabric_quality_id', qIds)
     .gt('total_metres', 0)
     .order('given_date', { ascending: true })
     .order('id', { ascending: true });
+  // The party this fabric is delivered for uses up ITS OWN beams first.
+  // Two societies weave the same Society Saree quality; without this a
+  // delivery to EH288 was taken off EH188's beams (PPK, 2026-12-05).
+  // Other parties' beams are only touched if this party's run out.
+  const beams = preferPartyId == null
+    ? beamRows
+    : [...(beamRows ?? [])].sort((a: { jobwork_party_id: number | null }, b: { jobwork_party_id: number | null }) =>
+        Number(b.jobwork_party_id === preferPartyId) - Number(a.jobwork_party_id === preferPartyId));
 
   let remaining = metres;
   let applied = 0;
@@ -694,7 +703,7 @@ export async function applyFabricReceiptStockReductions(
         // full amount counts as applied and no shortfall fires.
         result.applied.pavu_m += it.received_metres;
       } else {
-      const r = await reducePavu(sb, it.fabric_quality_id, it.received_metres);
+      const r = await reducePavu(sb, it.fabric_quality_id, it.received_metres, ctxJwPartyId);
       result.applied.pavu_m += r.applied;
       for (const b of r.perBeam) {
         if (b.cut <= 0) continue;

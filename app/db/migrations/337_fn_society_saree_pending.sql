@@ -1,0 +1,12 @@
+-- 337: fn_society_saree_pending — Society Saree Pending report.
+-- Applied live 2026-12-05; see the function definition in the database
+-- (pg_get_functiondef('public.fn_society_saree_pending()'::regprocedure)).
+-- Per society x saree quality: woven (shift-log metres on looms whose
+-- mounted beam belongs to that society, via pavu_assign -> jobwork_warp_beam)
+-- / meter_per_pc, delivered sarees from DCs, warp given / left.
+--
+-- Data fixes done the same day (society sarees were entered as metres):
+--   FQ-0008 meter_per_pc = 5.5; FR-0144/0145/0148/0153/0154 converted to
+--   pieces x 5.5 m (receipt items, totals, stock_ledger, snapshots);
+--   warp ledger rows of EH288 receipts re-tagged to jobwork party 5;
+--   jobwork_warp_beam remaining metres re-spread per society, oldest first.
