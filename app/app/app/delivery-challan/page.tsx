@@ -57,6 +57,7 @@ function pieceUnit(fabricType: string | null): string | null {
   switch (fabricType) {
     case 'towel':   return 'towels';
     case 'dhoties': return 'dhotis';
+    case 'sarees':  return 'sarees';
     default:        return null;
   }
 }

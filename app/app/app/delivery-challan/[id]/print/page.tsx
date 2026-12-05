@@ -243,7 +243,9 @@ export default async function DcPrintPage({
     // stay in separate groups so each shows its own length.
     const lineLen = Number(item.length_per_pc ?? 0);
     const key = item.fabric_quality_id != null ? `q:${item.fabric_quality_id}:${lineLen}` : `i:${item.id}`;
-    const isTowelQuality = fq?.fabric_type === 'towel';
+    // Sarees are counted in pieces like towels (PPK, 2026-12-05: society
+    // saree DCs are in sarees, not metres; 1 saree = meter_per_pc, 5.5 m).
+    const isTowelQuality = fq?.fabric_type === 'towel' || fq?.fabric_type === 'sarees';
 
     const bundles = Array.isArray(item.bundles_detail) ? item.bundles_detail : [];
 
@@ -782,7 +784,7 @@ export default async function DcPrintPage({
                           <tbody>
                             {g.isTowel ? (
                               <>
-                                <tr><td className="l">TOTAL TOWEL PCS</td><td className="v big">{Math.round(g.totalMetres)}</td></tr>
+                                <tr><td className="l">{g.fq?.fabric_type === 'sarees' ? 'TOTAL SAREES' : 'TOTAL TOWEL PCS'}</td><td className="v big">{Math.round(g.totalMetres)}</td></tr>
                                 <tr><td className="l">TOTAL PCS</td><td className="v big">{g.totalPieces}</td></tr>
                               </>
                             ) : (

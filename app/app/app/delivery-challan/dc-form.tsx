@@ -1361,7 +1361,8 @@ export function DeliveryChallanForm({ initial }: DcFormProps): React.ReactElemen
   const towelQualityIds = useMemo(() => {
     const s = new Set<number>();
     for (const q of qualities) {
-      if (q.fabric_type === 'towel') s.add(q.id);
+      // Sarees are counted in pieces too (1 saree = meter_per_pc metres).
+      if (q.fabric_type === 'towel' || q.fabric_type === 'sarees') s.add(q.id);
     }
     return s;
   }, [qualities]);
