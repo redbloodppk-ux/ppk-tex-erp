@@ -23,12 +23,14 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
   const supabase = await createClient();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabase as any;
-  const [{ data: p }, { data: status }, { data: receipts }, { data: history }] = await Promise.all([
+  const [{ data: p }, { data: status }, { data: receipts }, { data: history }, { data: bankRows }] = await Promise.all([
     sb.from('rental_property').select('*').eq('id', id).maybeSingle(),
     sb.rpc('fn_rental_status'),
-    sb.from('rental_receipt').select('id, receipt_date, for_month, kind, amount, mode, notes').eq('property_id', id).order('receipt_date', { ascending: false }).limit(500),
+    sb.from('rental_receipt').select('id, receipt_date, for_month, kind, amount, mode, notes, dest:dest_ledger_id ( name )').eq('property_id', id).order('receipt_date', { ascending: false }).limit(500),
     sb.from('rental_rate_history').select('effective_from, rent_amount, maintenance_amount, notes').eq('property_id', id).order('effective_from', { ascending: false }),
+    sb.from('ledger').select('id, name, type:type_id!inner ( name )').eq('type.name', 'BANK').order('name'),
   ]);
+  const banks = ((bankRows ?? []) as Array<{ id: number; name: string }>).map((b) => ({ id: b.id, name: b.name }));
   if (!p) notFound();
   const st = ((status ?? []) as Array<Record<string, unknown>>).find((r) => Number(r.property_id) === id) ?? {};
   const isHome = p.kind === 'home';
@@ -45,7 +47,7 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
       .eq('party_id', p.party_id).like('invoice_no', 'RN/%').neq('status', 'cancelled').order('invoice_date', { ascending: false }).limit(200);
     bills = (data ?? []) as typeof bills;
   }
-  const rcpts = (receipts ?? []) as Array<{ id: number; receipt_date: string; for_month: string | null; kind: string; amount: number; mode: string | null; notes: string | null }>;
+  const rcpts = (receipts ?? []) as Array<{ id: number; receipt_date: string; for_month: string | null; kind: string; amount: number; mode: string | null; notes: string | null; dest: { name: string } | null }>;
   const hist = (history ?? []) as Array<{ effective_from: string; rent_amount: number; maintenance_amount: number; notes: string | null }>;
   const oldestUnpaid = [...months].reverse().find((m) => m.rent_paid + m.maint_paid < m.rent_due + m.maint_due);
   const defaultMonth = (oldestUnpaid?.month ?? today).slice(0, 7);
@@ -142,7 +144,7 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
                     <td className="px-3">{KIND[r.kind] ?? r.kind}</td>
                     <td className="px-3">{r.for_month ? monthLabel(r.for_month) : '—'}</td>
                     <td className="px-3 text-right num">{formatRupee(r.amount)}</td>
-                    <td className="px-3">{r.mode ?? ''}</td>
+                    <td className="px-3">{r.mode ?? ''}{r.dest?.name && r.dest.name !== 'CASH' ? <div className="text-[10px] text-ink-mute">{r.dest.name}</div> : null}</td>
                     <td className="px-3 text-xs text-ink-mute">{r.notes ?? ''}</td>
                     <td className="px-3"><DeleteReceipt id={r.id} /></td>
                   </tr>
@@ -154,7 +156,7 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
         </div>
 
         <div className="space-y-4">
-          <ReceiveForm propertyId={id} defaultMonth={defaultMonth} rent={Number(p.rent_amount)} maint={Number(p.maintenance_amount)} />
+          <ReceiveForm propertyId={id} defaultMonth={defaultMonth} rent={Number(p.rent_amount)} maint={Number(p.maintenance_amount)} banks={banks} />
           <ApplyIncrement propertyId={id} currentRent={Number(p.rent_amount)} currentMaint={Number(p.maintenance_amount)}
             suggestedRent={st.next_rent != null ? Number(st.next_rent) : null} suggestedMaint={suggestedMaint} suggestedDate={(st.next_increment_date as string | null) ?? null}
             startDate={p.start_date} hasHistory={hist.length > 0} />

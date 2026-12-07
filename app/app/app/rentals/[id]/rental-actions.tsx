@@ -13,7 +13,9 @@ import { formatRupee, todayIST } from '@/lib/utils';
 const db = (): { from: (t: string) => any } => createClient() as unknown as { from: (t: string) => any };
 const CASH_LEDGER_ID = 207;
 
-export function ReceiveForm({ propertyId, defaultMonth, rent, maint }: { propertyId: number; defaultMonth: string; rent: number; maint: number }): React.ReactElement {
+export function ReceiveForm({ propertyId, defaultMonth, rent, maint, banks }: {
+  propertyId: number; defaultMonth: string; rent: number; maint: number; banks: Array<{ id: number; name: string }>;
+}): React.ReactElement {
   const router = useRouter();
   const [kind, setKind] = useState<'rent' | 'maintenance' | 'eb' | 'advance' | 'other'>('rent');
   const [forMonth, setForMonth] = useState(defaultMonth);
@@ -21,6 +23,8 @@ export function ReceiveForm({ propertyId, defaultMonth, rent, maint }: { propert
   const [amount, setAmount] = useState(String(rent));
   const [mode, setMode] = useState('GPay');
   const [notes, setNotes] = useState('');
+  // Bank/GPay/Cheque money lands in a bank account; default Praveen Kotak Savings.
+  const [bankId, setBankId] = useState<string>(String((banks.find((b) => b.name === 'PRAVEEN KOTAK SAVINGS') ?? banks[0])?.id ?? ''));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -36,10 +40,11 @@ export function ReceiveForm({ propertyId, defaultMonth, rent, maint }: { propert
     setMsg(null);
     const amt = Number(amount);
     if (!(amt > 0)) { setMsg('Enter the amount received.'); return; }
+    if (mode !== 'Cash' && !bankId) { setMsg('Choose the bank account the money went into.'); return; }
     setBusy(true);
     const { error } = await db().from('rental_receipt').insert({
       property_id: propertyId, receipt_date: date, for_month: `${forMonth}-01`, kind, amount: amt, mode,
-      dest_ledger_id: mode === 'Cash' ? CASH_LEDGER_ID : null, notes: notes.trim() || null,
+      dest_ledger_id: mode === 'Cash' ? CASH_LEDGER_ID : Number(bankId), notes: notes.trim() || null,
     });
     setBusy(false);
     if (error) { setMsg(error.message); return; }
@@ -64,8 +69,15 @@ export function ReceiveForm({ propertyId, defaultMonth, rent, maint }: { propert
           <select className="input" value={mode} onChange={(e) => setMode(e.target.value)}>
             <option>GPay</option><option>Cash</option><option>Bank</option><option>Cheque</option>
           </select></div>
+        {mode !== 'Cash' && (
+          <div className="col-span-2"><label className="label">Into bank account</label>
+            <select className="input" value={bankId} onChange={(e) => setBankId(e.target.value)}>
+              {banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select></div>
+        )}
         <div><label className="label">Notes</label><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
       </div>
+      <p className="text-[11px] text-ink-mute">{mode === 'Cash' ? 'Adds to cash in hand (Cash Book).' : 'Shows as money in, in that bank\'s ledger.'}</p>
       {msg && <p className={msg === 'Saved.' ? 'text-sm text-ok' : 'text-sm text-err'}>{msg}</p>}
       <button className="btn-primary" disabled={busy}>{busy && <Loader2 className="w-4 h-4 animate-spin" />} Save payment</button>
     </form>
