@@ -381,6 +381,7 @@ export function LedgerViewTab({ ledgers }: Props): React.ReactElement {
                             : r.source === 'bill'  ? 'bg-indigo-50 text-indigo-700'
                             : r.source === 'bank'  ? 'bg-sky-50 text-sky-700'
                             : r.source === 'loan'  ? 'bg-rose-50 text-rose-700'
+                            : r.source === 'rent'  ? 'bg-emerald-50 text-emerald-700'
                                                    : 'bg-cloud text-ink-soft',
                           )}>
                             {r.source === 'bill'
@@ -466,6 +467,7 @@ export function LedgerViewTab({ ledgers }: Props): React.ReactElement {
                           : r.source === 'bill'  ? 'bg-indigo-50 text-indigo-700'
                           : r.source === 'bank'  ? 'bg-sky-50 text-sky-700'
                           : r.source === 'loan'  ? 'bg-rose-50 text-rose-700'
+                          : r.source === 'rent'  ? 'bg-emerald-50 text-emerald-700'
                                                  : 'bg-cloud text-ink-soft',
                         )}>
                           {r.source === 'bill'

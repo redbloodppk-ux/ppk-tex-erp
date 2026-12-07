@@ -62,7 +62,7 @@ import { tdsOnTaxable, taxableFromTotal } from '@/lib/tds/withholding';
 // Unified ledger-entry shape used by both the tab table and the print page.
 export interface LedgerEntry {
   key:           string;
-  source:        'payment' | 'wage' | 'expense' | 'bill' | 'bank' | 'loan';
+  source:        'payment' | 'wage' | 'expense' | 'bill' | 'bank' | 'loan' | 'rent';
   /** Sub-kind for bill rows so the pill says "sale" / "sizing" / etc.
    *  Bank rows use 'bank_in' / 'bank_out'. */
   bill_kind?:    string;
@@ -194,6 +194,13 @@ export async function fetchLedgerView(
   if (startDate) loanRepayQ = loanRepayQ.gte('repay_date', startDate);
   if (endDate)   loanRepayQ = loanRepayQ.lte('repay_date', endDate);
 
+  // Home rent received INTO this cash/bank ledger (migration 339) — inflow.
+  let rentalQ = sb.from('rental_receipt')
+    .select('id, receipt_date, amount, kind, notes, property:property_id ( name, tenant_name )')
+    .eq('dest_ledger_id', numericId);
+  if (startDate) rentalQ = rentalQ.gte('receipt_date', startDate);
+  if (endDate)   rentalQ = rentalQ.lte('receipt_date', endDate);
+
   let expensesSrcQ = sb.from('expense_entry')
     .select('id, pay_date, amount, category, notes')
     .eq('source_ledger_id', numericId);
@@ -311,7 +318,7 @@ export async function fetchLedgerView(
     .eq('id', numericId)
     .maybeSingle();
 
-  const [wagesRes, expensesRes, wagesSrcRes, expensesSrcRes, loanSrcRes, bankRes, openingLedgerRes, loanRepayRes] = await Promise.all([wagesQ, expensesQ, wagesSrcQ, expensesSrcQ, loanSrcQ, bankQ, openingLedgerQ, loanRepayQ]);
+  const [wagesRes, expensesRes, wagesSrcRes, expensesSrcRes, loanSrcRes, bankRes, openingLedgerRes, loanRepayRes, rentalRes] = await Promise.all([wagesQ, expensesQ, wagesSrcQ, expensesSrcQ, loanSrcQ, bankQ, openingLedgerQ, loanRepayQ, rentalQ]);
   if (wagesRes.error)    throw new Error(wagesRes.error.message);
   if (expensesRes.error) throw new Error(expensesRes.error.message);
   if (wagesSrcRes.error)    throw new Error(wagesSrcRes.error.message);
@@ -465,6 +472,20 @@ export async function fetchLedgerView(
       mode:         'Loan repaid',
       reference:    l.notes ?? null,
       inflow:       Number(l.amount ?? 0),
+      outflow:      0,
+    });
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const r of ((rentalRes?.data ?? []) as any[])) {
+    all.push({
+      key:          `rental-${r.id}`,
+      source:       'rent',
+      date:         r.receipt_date,
+      voucher:      `RNT/${r.id}`,
+      counterparty: [r.property?.name, r.property?.tenant_name].filter(Boolean).join(' · ') || 'Rent',
+      mode:         r.kind === 'rent' ? 'Rent received' : r.kind === 'other' ? 'Rental — other' : `Rental — ${r.kind}`,
+      reference:    r.notes ?? null,
+      inflow:       Number(r.amount ?? 0),
       outflow:      0,
     });
   }

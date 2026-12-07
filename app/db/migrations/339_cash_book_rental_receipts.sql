@@ -1,0 +1,16 @@
+-- 339 (applied live 2026-12-07): fn_cash_movements gains home-rent receipts
+-- saved with the CASH ledger (rental_receipt.dest_ledger_id = CASH) as an
+-- inflow "RNT-<id>". Notebook-imported receipts carry no ledger, so they do
+-- not change cash in hand. Full function = migration 336 version plus:
+--
+--    UNION ALL
+--    SELECT rr.receipt_date, rr.created_at, 'RNT-' || rr.id,
+--           CASE WHEN rr.kind = 'rent' THEN 'Rent received — ' ELSE 'Rental (' || rr.kind || ') — ' END
+--             || COALESCE(rp.name, 'rental') || COALESCE(' · ' || rp.tenant_name, ''),
+--           rr.amount, 'rental_receipt', rr.id
+--      FROM public.rental_receipt rr
+--      LEFT JOIN public.rental_property rp ON rp.id = rr.property_id
+--     WHERE rr.dest_ledger_id = (SELECT id FROM c)
+--
+-- (inserted as the last branch of the mv CTE). Ledger view of CASH shows the
+-- same rows (ledger-view-query.ts, source 'rent').
