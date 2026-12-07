@@ -29,6 +29,7 @@ const KIND_LABEL: Record<NotificationItem['kind'], string> = {
   tds_overdue:      'TDS overdue',
   dc_receipt_mismatch: 'DC ≠ fabric receipt',
   quality_mismatch: 'Loom quality check',
+  rental:           'Rental',
 };
 
 interface PageProps {
@@ -44,7 +45,7 @@ export default async function NotificationsPage({ searchParams }: PageProps) {
     sp.kind === 'costing_approval' || sp.kind === 'bill_due' ||
     sp.kind === 'reminder' || sp.kind === 'attendance_gap' ||
     sp.kind === 'tds_overdue' || sp.kind === 'dc_receipt_mismatch' ||
-    sp.kind === 'quality_mismatch'
+    sp.kind === 'quality_mismatch' || sp.kind === 'rental'
   ) ? sp.kind : null;
   const sevFilter      = (sp.severity === 'info' || sp.severity === 'warn' || sp.severity === 'critical') ? sp.severity : null;
 

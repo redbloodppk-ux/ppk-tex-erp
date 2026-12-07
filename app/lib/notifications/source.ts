@@ -29,7 +29,7 @@ import { formatDay, todayIST } from '@/lib/utils';
 
 export type NotificationKind =
   | 'costing_approval' | 'bill_due' | 'reminder' | 'attendance_gap'
-  | 'tds_overdue' | 'dc_receipt_mismatch' | 'quality_mismatch';
+  | 'tds_overdue' | 'dc_receipt_mismatch' | 'quality_mismatch' | 'rental';
 
 /** Kinds that "Clear all" must NOT hide.
  *
@@ -84,7 +84,7 @@ export async function fetchNotifications(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabase as any;
 
-  const [pendingApprovals, billDues, dueReminders, attendanceGaps, tdsOverdue, dcMismatch, qualityMismatch, clearedAt] =
+  const [pendingApprovals, billDues, dueReminders, attendanceGaps, tdsOverdue, dcMismatch, qualityMismatch, clearedAt, rentals] =
     await Promise.all([
       fetchPendingApprovals(sb),
       fetchBillDues(sb),
@@ -94,11 +94,12 @@ export async function fetchNotifications(
       fetchDcReceiptMismatch(sb),
       fetchQualityMismatch(sb),
       fetchClearedAt(sb),
+      fetchRentalAlerts(sb),
     ]);
 
   const items = [
     ...pendingApprovals, ...billDues, ...dueReminders,
-    ...attendanceGaps, ...tdsOverdue, ...dcMismatch, ...qualityMismatch,
+    ...attendanceGaps, ...tdsOverdue, ...dcMismatch, ...qualityMismatch, ...rentals,
   ]
     .filter((i) => UNCLEARABLE.has(i.kind) || clearedAt == null || i.occurred_at > clearedAt)
     // Most urgent first, then most recent.
@@ -304,6 +305,63 @@ async function fetchAttendanceGaps(sb: any): Promise<NotificationItem[]> {
  * or part month under section 201(1A), stepping up on the 1st rather than
  * day by day. A reminder you can dismiss would be worse than none.
  */
+/**
+ * Rentals (migration 338): rent / maintenance overdue, increment due within
+ * 30 days, agreement ending within 60 days.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function fetchRentalAlerts(sb: any): Promise<NotificationItem[]> {
+  try {
+    const { data } = await sb.rpc('fn_rental_status');
+    const today = todayISO();
+    const plus = (days: number): string => { const d = new Date(); d.setDate(d.getDate() + days); return todayISO(d); };
+    const in30 = plus(30); const in60 = plus(60);
+    const out: NotificationItem[] = [];
+    for (const r of (data ?? []) as Array<{
+      property_id: number; name: string; tenant_name: string | null; status: string;
+      months_pending: number; amount_pending: number | string; oldest_pending: string | null;
+      next_increment_date: string | null; next_rent: number | string | null; rent_amount: number | string;
+      agreement_end: string | null;
+    }>) {
+      if (r.status !== 'active') continue;
+      const who = r.tenant_name ? `${r.name} (${r.tenant_name})` : r.name;
+      if (Number(r.months_pending) > 0) {
+        out.push({
+          id: `rental_due:${r.property_id}`, kind: 'rental',
+          title: `Rent due: ${who}`,
+          body: `${r.months_pending} month${Number(r.months_pending) === 1 ? '' : 's'} pending — ${formatINR(Number(r.amount_pending))}`,
+          link: `/app/rentals/${r.property_id}`,
+          occurred_at: `${r.oldest_pending ?? today}T00:00:00Z`,
+          severity: Number(r.months_pending) > 1 ? 'critical' : 'warn',
+        });
+      }
+      if (r.next_increment_date && r.next_increment_date <= in30) {
+        out.push({
+          id: `rental_inc:${r.property_id}:${r.next_increment_date}`, kind: 'rental',
+          title: `Rent increment ${r.next_increment_date < today ? 'overdue' : 'due'}: ${who}`,
+          body: `From ${r.next_increment_date} — ${formatINR(Number(r.rent_amount))}${r.next_rent != null ? ` → ${formatINR(Number(r.next_rent))}` : ' → set the new rent'}`,
+          link: `/app/rentals/${r.property_id}`,
+          occurred_at: `${r.next_increment_date}T00:00:00Z`,
+          severity: 'warn',
+        });
+      }
+      if (r.agreement_end && r.agreement_end <= in60) {
+        out.push({
+          id: `rental_end:${r.property_id}:${r.agreement_end}`, kind: 'rental',
+          title: `Rental agreement ${r.agreement_end < today ? 'ended' : 'ending'}: ${who}`,
+          body: `Agreement end ${r.agreement_end} — renew or update`,
+          link: `/app/rentals/${r.property_id}`,
+          occurred_at: `${r.agreement_end}T00:00:00Z`,
+          severity: 'info',
+        });
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function fetchTdsOverdue(sb: any): Promise<NotificationItem[]> {
   const today = todayISO();

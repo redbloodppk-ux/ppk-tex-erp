@@ -111,6 +111,13 @@ const REPORTS: ReportLink[] = [
     ready: true, group: 'production',
   },
   {
+    href: '/app/reports/rental-income',
+    title: 'Rental Income',
+    description:
+      'Home and shop rent + maintenance — due vs received, month-wise for a financial year and year-wise. Excel download.',
+    ready: true, group: 'money',
+  },
+  {
     href: '/app/reports/employee-weekly-wages',
     title: 'Employee Weekly Wages',
     description:

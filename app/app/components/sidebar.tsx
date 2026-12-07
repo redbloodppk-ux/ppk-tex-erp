@@ -11,7 +11,7 @@ import {
   FileBarChart, Bell, Settings, BookCheck, UserCog, Landmark,
   Factory, Disc3, Layers, Warehouse, Gauge, Calendar,
   ChevronRight, FileText, Info, PanelLeftClose, PanelLeftOpen, HandCoins, AlarmClock,
-  NotebookPen, ArrowLeftRight, Cylinder,
+  NotebookPen, ArrowLeftRight, Cylinder, Building2,
 } from 'lucide-react';
 import { BrandLogo } from './brand-logo';
 
@@ -116,6 +116,7 @@ const NAV: NavItem[] = [
   // Weekly Summary moved to Reports & Alerts below — PPK, 2026-09-14.
   { href: '/app/bonus',            label: 'Bonus',              icon: BadgeIndianRupee,group: 'finance',    roles: ['owner','accounts','auditor'] },
   { href: '/app/expenses',         label: 'Expenses',           icon: Wallet,          group: 'finance',    roles: ['owner','accounts','auditor'] },
+  { href: '/app/rentals',          label: 'Rentals',            icon: Building2,       group: 'finance',    roles: ['owner','accounts','auditor'] },
   { href: '/app/bank-entries',     label: 'Bank Entries',       icon: BookCheck,       group: 'finance',    roles: ['owner','accounts','auditor'] },
   { href: '/app/tds',              label: 'TDS Payable',        icon: Landmark,        group: 'finance',    roles: ['owner','accounts','auditor'] },
 

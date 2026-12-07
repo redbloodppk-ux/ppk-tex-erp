@@ -1,0 +1,164 @@
+/**
+ * One rental: month-by-month dues (home) or RN/ bills (commercial),
+ * payments received, rate history and the increment action.
+ */
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { Pencil } from 'lucide-react';
+import { createClient } from '@/lib/supabase/server';
+import { PageHeader } from '@/app/components/page-header';
+import { formatRupee, formatDay, todayIST } from '@/lib/utils';
+import { ReceiveForm, DeleteReceipt, ApplyIncrement } from './rental-actions';
+
+export const metadata = { title: 'Rental' };
+export const dynamic = 'force-dynamic';
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthLabel = (iso: string): string => `${MON[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+const KIND: Record<string, string> = { rent: 'Rent', maintenance: 'Maintenance', eb: 'EB', advance: 'Advance', other: 'Other' };
+
+export default async function RentalDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id: idStr } = await params;
+  const id = Number(idStr);
+  const supabase = await createClient();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const sb = supabase as any;
+  const [{ data: p }, { data: status }, { data: receipts }, { data: history }] = await Promise.all([
+    sb.from('rental_property').select('*').eq('id', id).maybeSingle(),
+    sb.rpc('fn_rental_status'),
+    sb.from('rental_receipt').select('id, receipt_date, for_month, kind, amount, mode, notes').eq('property_id', id).order('receipt_date', { ascending: false }).limit(500),
+    sb.from('rental_rate_history').select('effective_from, rent_amount, maintenance_amount, notes').eq('property_id', id).order('effective_from', { ascending: false }),
+  ]);
+  if (!p) notFound();
+  const st = ((status ?? []) as Array<Record<string, unknown>>).find((r) => Number(r.property_id) === id) ?? {};
+  const isHome = p.kind === 'home';
+  const today = todayIST();
+
+  let months: Array<{ month: string; rent_due: number; maint_due: number; rent_paid: number; maint_paid: number; due_date: string }> = [];
+  let bills: Array<{ id: number; invoice_no: string; invoice_date: string; total: number; amount_paid: number; balance: number }> = [];
+  if (isHome) {
+    const { data } = await sb.rpc('fn_rental_months', { p_property: id });
+    months = ((data ?? []) as typeof months).map((m) => ({ ...m, rent_due: Number(m.rent_due), maint_due: Number(m.maint_due), rent_paid: Number(m.rent_paid), maint_paid: Number(m.maint_paid) }))
+      .sort((a, b) => (a.month < b.month ? 1 : -1));
+  } else if (p.party_id) {
+    const { data } = await sb.from('invoice').select('id, invoice_no, invoice_date, total, amount_paid, balance')
+      .eq('party_id', p.party_id).like('invoice_no', 'RN/%').neq('status', 'cancelled').order('invoice_date', { ascending: false }).limit(200);
+    bills = (data ?? []) as typeof bills;
+  }
+  const rcpts = (receipts ?? []) as Array<{ id: number; receipt_date: string; for_month: string | null; kind: string; amount: number; mode: string | null; notes: string | null }>;
+  const hist = (history ?? []) as Array<{ effective_from: string; rent_amount: number; maintenance_amount: number; notes: string | null }>;
+  const oldestUnpaid = [...months].reverse().find((m) => m.rent_paid + m.maint_paid < m.rent_due + m.maint_due);
+  const defaultMonth = (oldestUnpaid?.month ?? today).slice(0, 7);
+  const totalReceived = rcpts.filter((r) => r.kind === 'rent' || r.kind === 'maintenance').reduce((t, r) => t + Number(r.amount), 0);
+
+  return (
+    <div>
+      <PageHeader
+        title={p.name}
+        subtitle={`${isHome ? 'Home rental' : 'Commercial rental'}${p.tenant_name ? ` · ${p.tenant_name}` : ''}${p.tenant_phone ? ` · ${p.tenant_phone}` : ''}${p.status !== 'active' ? ' · VACATED' : ''}`}
+        crumbs={[{ label: 'Rentals', href: '/app/rentals' }, { label: p.name }]}
+        actions={<Link href={`/app/rentals/${id}/edit`} className="btn-secondary"><Pencil className="w-4 h-4" /> Edit</Link>}
+      />
+
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+        <div className="card p-3"><div className="text-[11px] text-ink-mute">Rent / month</div><div className="num font-semibold">{formatRupee(p.rent_amount)}</div>{Number(p.maintenance_amount) > 0 && <div className="text-[11px] text-ink-mute">+ maint {formatRupee(p.maintenance_amount)}</div>}</div>
+        <div className="card p-3"><div className="text-[11px] text-ink-mute">Pending</div><div className={`num font-semibold ${Number(st.amount_pending ?? 0) > 0 ? 'text-err' : 'text-ok'}`}>{formatRupee(Number(st.amount_pending ?? 0))}</div><div className="text-[11px] text-ink-mute">{Number(st.months_pending ?? 0)} {isHome ? 'month(s)' : 'bill(s)'}</div></div>
+        <div className="card p-3"><div className="text-[11px] text-ink-mute">Next increment</div><div className="font-semibold">{formatDay(st.next_increment_date as string | null)}</div><div className="text-[11px] text-ink-mute">every {p.increment_every_years} yrs{st.next_rent ? ` → ${formatRupee(Number(st.next_rent))}` : ''}</div></div>
+        <div className="card p-3"><div className="text-[11px] text-ink-mute">Advance / deposit</div><div className="num font-semibold">{formatRupee(p.deposit_amount)}</div><div className="text-[11px] text-ink-mute">{formatDay(p.deposit_date)}</div></div>
+        <div className="card p-3"><div className="text-[11px] text-ink-mute">Started · Agreement end</div><div className="font-semibold">{formatDay(p.start_date)}</div><div className="text-[11px] text-ink-mute">{p.agreement_end ? `ends ${formatDay(p.agreement_end)}` : 'no end date'}{p.eb_service_no ? ` · EB ${p.eb_service_no}` : ''}</div></div>
+      </div>
+
+      <div className="grid lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2 space-y-4">
+          {isHome ? (
+            <div className="card overflow-x-auto">
+              <div className="px-4 py-2 border-b border-line text-sm font-semibold">Month-by-month dues</div>
+              <table className="w-full text-sm">
+                <thead className="text-[11px] text-ink-mute"><tr>
+                  <th className="text-left px-3 py-2">Month</th><th className="text-right px-3">Rent due</th><th className="text-right px-3">Paid</th>
+                  {Number(p.maintenance_amount) > 0 && <><th className="text-right px-3">Maint due</th><th className="text-right px-3">Paid</th></>}
+                  <th className="text-right px-3">Balance</th><th className="text-left px-3">Due by</th>
+                </tr></thead>
+                <tbody>
+                  {months.map((m) => {
+                    const bal = m.rent_due + m.maint_due - m.rent_paid - m.maint_paid;
+                    const overdue = bal > 0 && m.due_date < today;
+                    return (
+                      <tr key={m.month} className="border-t border-line/60">
+                        <td className="px-3 py-1.5">{monthLabel(m.month)}</td>
+                        <td className="px-3 text-right num">{formatRupee(m.rent_due)}</td>
+                        <td className="px-3 text-right num">{formatRupee(m.rent_paid)}</td>
+                        {Number(p.maintenance_amount) > 0 && <><td className="px-3 text-right num">{formatRupee(m.maint_due)}</td><td className="px-3 text-right num">{formatRupee(m.maint_paid)}</td></>}
+                        <td className={`px-3 text-right num font-medium ${bal > 0 ? (overdue ? 'text-err' : 'text-warn') : 'text-ok'}`}>{bal > 0 ? formatRupee(bal) : bal < 0 ? `+${formatRupee(-bal)}` : 'Paid'}</td>
+                        <td className="px-3 text-xs text-ink-mute">{formatDay(m.due_date)}</td>
+                      </tr>
+                    );
+                  })}
+                  {months.length === 0 && <tr><td colSpan={7} className="px-3 py-4 text-ink-mute">No months yet.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="card overflow-x-auto">
+              <div className="px-4 py-2 border-b border-line text-sm font-semibold">Rental bills (RN/)</div>
+              <table className="w-full text-sm">
+                <thead className="text-[11px] text-ink-mute"><tr><th className="text-left px-3 py-2">Bill</th><th className="text-left px-3">Date</th><th className="text-right px-3">Total</th><th className="text-right px-3">Received</th><th className="text-right px-3">Balance</th></tr></thead>
+                <tbody>
+                  {bills.map((b) => (
+                    <tr key={b.id} className="border-t border-line/60">
+                      <td className="px-3 py-1.5"><Link className="text-brand hover:underline" href={`/app/invoices/${b.id}`}>{b.invoice_no}</Link></td>
+                      <td className="px-3">{formatDay(b.invoice_date)}</td>
+                      <td className="px-3 text-right num">{formatRupee(b.total)}</td>
+                      <td className="px-3 text-right num">{formatRupee(b.amount_paid)}</td>
+                      <td className={`px-3 text-right num ${Number(b.balance) > 0 ? 'text-err' : 'text-ok'}`}>{Number(b.balance) > 0 ? formatRupee(b.balance) : 'Paid'}</td>
+                    </tr>
+                  ))}
+                  {bills.length === 0 && <tr><td colSpan={5} className="px-3 py-4 text-ink-mute">{p.party_id ? 'No RN/ bills for this party yet.' : 'Link a party (Edit) to see its RN/ bills.'}</td></tr>}
+                </tbody>
+              </table>
+              <p className="px-4 py-2 text-[11px] text-ink-mute">Commercial rent is billed from Invoices → Rental bill, and received through Payments.</p>
+            </div>
+          )}
+
+          <div className="card overflow-x-auto">
+            <div className="px-4 py-2 border-b border-line text-sm font-semibold flex justify-between"><span>Payments received</span><span className="num text-ink-mute">Rent + maint: {formatRupee(totalReceived)}</span></div>
+            <table className="w-full text-sm">
+              <thead className="text-[11px] text-ink-mute"><tr><th className="text-left px-3 py-2">Date</th><th className="text-left px-3">For</th><th className="text-left px-3">Month</th><th className="text-right px-3">Amount</th><th className="text-left px-3">Mode</th><th className="text-left px-3">Notes</th><th /></tr></thead>
+              <tbody>
+                {rcpts.map((r) => (
+                  <tr key={r.id} className="border-t border-line/60">
+                    <td className="px-3 py-1.5">{formatDay(r.receipt_date)}</td>
+                    <td className="px-3">{KIND[r.kind] ?? r.kind}</td>
+                    <td className="px-3">{r.for_month ? monthLabel(r.for_month) : '—'}</td>
+                    <td className="px-3 text-right num">{formatRupee(r.amount)}</td>
+                    <td className="px-3">{r.mode ?? ''}</td>
+                    <td className="px-3 text-xs text-ink-mute">{r.notes ?? ''}</td>
+                    <td className="px-3"><DeleteReceipt id={r.id} /></td>
+                  </tr>
+                ))}
+                {rcpts.length === 0 && <tr><td colSpan={7} className="px-3 py-4 text-ink-mute">No payments recorded.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <ReceiveForm propertyId={id} defaultMonth={defaultMonth} rent={Number(p.rent_amount)} maint={Number(p.maintenance_amount)} />
+          <ApplyIncrement propertyId={id} currentRent={Number(p.rent_amount)} currentMaint={Number(p.maintenance_amount)}
+            suggestedRent={st.next_rent != null ? Number(st.next_rent) : null} suggestedDate={(st.next_increment_date as string | null) ?? null}
+            startDate={p.start_date} hasHistory={hist.length > 0} />
+          <div className="card p-4">
+            <div className="text-sm font-semibold mb-2">Rent history</div>
+            <ul className="text-sm space-y-1">
+              {hist.map((h) => (
+                <li key={h.effective_from} className="flex justify-between"><span>from {formatDay(h.effective_from)}</span><span className="num">{formatRupee(h.rent_amount)}{Number(h.maintenance_amount) > 0 ? ` + ${formatRupee(h.maintenance_amount)}` : ''}</span></li>
+              ))}
+              <li className="flex justify-between text-ink-mute"><span>from {formatDay(p.start_date)} (start)</span><span className="num">{hist.length ? 'see first rate' : formatRupee(p.rent_amount)}</span></li>
+            </ul>
+          </div>
+          {p.notes && <div className="card p-4 text-sm whitespace-pre-wrap"><div className="font-semibold mb-1">Notes</div>{p.notes}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
