@@ -29,8 +29,8 @@ export function RentalForm({ initial, parties }: { initial?: RentalInitial; part
     party_id: s(initial?.party_id), start_date: s(initial?.start_date), agreement_end: s(initial?.agreement_end),
     rent_amount: s(initial?.rent_amount), maintenance_amount: s(initial?.maintenance_amount ?? '0'),
     gst_applicable: initial?.gst_applicable ?? false, deposit_amount: s(initial?.deposit_amount ?? '0'), deposit_date: s(initial?.deposit_date),
-    increment_every_years: s(initial?.increment_every_years ?? 2), increment_type: initial?.increment_type ?? 'pct',
-    increment_value: s(initial?.increment_value), last_increment_date: s(initial?.last_increment_date),
+    increment_every_years: s(initial?.increment_every_years ?? 2), increment_type: initial?.increment_type ?? 'amount',
+    increment_value: s(initial?.id == null ? 500 : initial?.increment_value), last_increment_date: s(initial?.last_increment_date),
     due_day: s(initial?.due_day ?? 10), eb_service_no: s(initial?.eb_service_no), status: initial?.status ?? 'active', notes: s(initial?.notes),
   });
   const [busy, setBusy] = useState(false);
@@ -54,7 +54,7 @@ export function RentalForm({ initial, parties }: { initial?: RentalInitial; part
       deposit_amount: num(f.deposit_amount) ?? 0, deposit_date: f.deposit_date || null,
       increment_every_years: Number(f.increment_every_years) || 2, increment_type: f.increment_type,
       increment_value: num(f.increment_value), last_increment_date: f.last_increment_date || null,
-      due_day: Math.min(28, Math.max(1, Number(f.due_day) || 10)), eb_service_no: f.eb_service_no.trim() || null,
+      due_day: Math.min(28, Math.max(1, Number(f.start_date.slice(8, 10)) || 1)), eb_service_no: f.eb_service_no.trim() || null,
       status: f.status, notes: f.notes.trim() || null, updated_at: new Date().toISOString(),
     };
     setBusy(true);
@@ -82,7 +82,13 @@ export function RentalForm({ initial, parties }: { initial?: RentalInitial; part
       <div className="grid sm:grid-cols-3 gap-3">
         <L label="Name *"><input className="input" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="House 1 / Shop 2" /></L>
         <L label="Type">
-          <select className="input" value={f.kind} onChange={(e) => set('kind', e.target.value)}>
+          <select className="input" value={f.kind} onChange={(e) => {
+            const k = e.target.value;
+            setF((x) => ({ ...x, kind: k as 'home' | 'commercial',
+              ...(isEdit ? {} : k === 'commercial'
+                ? { increment_every_years: '3', increment_type: 'pct' as const, increment_value: '15' }
+                : { increment_every_years: '2', increment_type: 'amount' as const, increment_value: '500' }) }));
+          }}>
             <option value="home">Home (no GST)</option>
             <option value="commercial">Commercial (RN/ rental bill)</option>
           </select>
@@ -110,13 +116,12 @@ export function RentalForm({ initial, parties }: { initial?: RentalInitial; part
       <div className="grid sm:grid-cols-4 gap-3">
         <L label="Rent / month (₹) *"><input type="number" inputMode="decimal" className="input num" value={f.rent_amount} onChange={(e) => set('rent_amount', e.target.value)} /></L>
         <L label="Maintenance / month (₹)"><input type="number" inputMode="decimal" className="input num" value={f.maintenance_amount} onChange={(e) => set('maintenance_amount', e.target.value)} /></L>
-        <L label="Rent due by (day of month)" hint="Overdue after this day"><input type="number" min={1} max={28} className="input num" value={f.due_day} onChange={(e) => set('due_day', e.target.value)} /></L>
         {f.kind === 'commercial' && (
           <L label="GST on rent"><select className="input" value={f.gst_applicable ? 'y' : 'n'} onChange={(e) => set('gst_applicable', e.target.value === 'y')}><option value="y">Yes (18%)</option><option value="n">No</option></select></L>
         )}
       </div>
       <div className="grid sm:grid-cols-4 gap-3">
-        <L label="Rent start date *"><input type="date" className="input" value={f.start_date} onChange={(e) => set('start_date', e.target.value)} /></L>
+        <L label="Rent start date *" hint="Rent falls due on this date every month, from the next month"><input type="date" className="input" value={f.start_date} onChange={(e) => set('start_date', e.target.value)} /></L>
         <L label="Agreement end"><input type="date" className="input" value={f.agreement_end} onChange={(e) => set('agreement_end', e.target.value)} /></L>
         <L label="Advance / deposit (₹)"><input type="number" inputMode="decimal" className="input num" value={f.deposit_amount} onChange={(e) => set('deposit_amount', e.target.value)} /></L>
         <L label="Deposit date"><input type="date" className="input" value={f.deposit_date} onChange={(e) => set('deposit_date', e.target.value)} /></L>
@@ -130,7 +135,7 @@ export function RentalForm({ initial, parties }: { initial?: RentalInitial; part
               <option value="pct">% of rent</option><option value="amount">Fixed ₹</option>
             </select>
           </L>
-          <L label={f.increment_type === 'pct' ? 'Increase (%)' : 'Increase (₹)'} hint="Leave blank to decide each time"><input type="number" inputMode="decimal" className="input num" value={f.increment_value} onChange={(e) => set('increment_value', e.target.value)} /></L>
+          <L label={f.increment_type === 'pct' ? 'Increase (%)' : 'Increase (₹)'} hint={f.increment_type === 'pct' ? 'Rent and maintenance, rounded up to ₹100' : 'Added to the rent'}><input type="number" inputMode="decimal" className="input num" value={f.increment_value} onChange={(e) => set('increment_value', e.target.value)} /></L>
           <L label="Last increment date" hint="Blank = counted from start date"><input type="date" className="input" value={f.last_increment_date} onChange={(e) => set('last_increment_date', e.target.value)} /></L>
         </div>
       </div>

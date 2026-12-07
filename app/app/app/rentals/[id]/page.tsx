@@ -49,6 +49,14 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
   const hist = (history ?? []) as Array<{ effective_from: string; rent_amount: number; maintenance_amount: number; notes: string | null }>;
   const oldestUnpaid = [...months].reverse().find((m) => m.rent_paid + m.maint_paid < m.rent_due + m.maint_due);
   const defaultMonth = (oldestUnpaid?.month ?? today).slice(0, 7);
+  // % increments apply to rent AND maintenance, rounded up to the next Rs 100.
+  const pctUp = (v: number): number => Math.ceil((v * (1 + Number(p.increment_value) / 100)) / 100) * 100;
+  const suggestedMaint = p.increment_type === 'pct' && p.increment_value != null ? pctUp(Number(p.maintenance_amount)) : null;
+  let siblings: Array<{ id: number; name: string }> = [];
+  if (!isHome && p.party_id) {
+    const { data } = await sb.from('rental_property').select('id, name').eq('party_id', p.party_id).neq('id', id).order('id');
+    siblings = (data ?? []) as typeof siblings;
+  }
   const totalReceived = rcpts.filter((r) => r.kind === 'rent' || r.kind === 'maintenance').reduce((t, r) => t + Number(r.amount), 0);
 
   return (
@@ -63,9 +71,9 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
         <div className="card p-3"><div className="text-[11px] text-ink-mute">Rent / month</div><div className="num font-semibold">{formatRupee(p.rent_amount)}</div>{Number(p.maintenance_amount) > 0 && <div className="text-[11px] text-ink-mute">+ maint {formatRupee(p.maintenance_amount)}</div>}</div>
         <div className="card p-3"><div className="text-[11px] text-ink-mute">Pending</div><div className={`num font-semibold ${Number(st.amount_pending ?? 0) > 0 ? 'text-err' : 'text-ok'}`}>{formatRupee(Number(st.amount_pending ?? 0))}</div><div className="text-[11px] text-ink-mute">{Number(st.months_pending ?? 0)} {isHome ? 'month(s)' : 'bill(s)'}</div></div>
-        <div className="card p-3"><div className="text-[11px] text-ink-mute">Next increment</div><div className="font-semibold">{formatDay(st.next_increment_date as string | null)}</div><div className="text-[11px] text-ink-mute">every {p.increment_every_years} yrs{st.next_rent ? ` → ${formatRupee(Number(st.next_rent))}` : ''}</div></div>
+        <div className="card p-3"><div className="text-[11px] text-ink-mute">Next increment</div><div className="font-semibold">{formatDay(st.next_increment_date as string | null)}</div><div className="text-[11px] text-ink-mute">every {p.increment_every_years} yrs{p.increment_value != null ? ` · ${p.increment_type === 'pct' ? `${Number(p.increment_value)}%` : `+${formatRupee(p.increment_value)}`}` : ''}{st.next_rent ? ` → ${formatRupee(Number(st.next_rent))}${suggestedMaint ? ` + ${formatRupee(suggestedMaint)}` : ''}` : ''}</div></div>
         <div className="card p-3"><div className="text-[11px] text-ink-mute">Advance / deposit</div><div className="num font-semibold">{formatRupee(p.deposit_amount)}</div><div className="text-[11px] text-ink-mute">{formatDay(p.deposit_date)}</div></div>
-        <div className="card p-3"><div className="text-[11px] text-ink-mute">Started · Agreement end</div><div className="font-semibold">{formatDay(p.start_date)}</div><div className="text-[11px] text-ink-mute">{p.agreement_end ? `ends ${formatDay(p.agreement_end)}` : 'no end date'}{p.eb_service_no ? ` · EB ${p.eb_service_no}` : ''}</div></div>
+        <div className="card p-3"><div className="text-[11px] text-ink-mute">Started · Agreement end</div><div className="font-semibold">{formatDay(p.start_date)}</div><div className="text-[11px] text-ink-mute">{isHome ? `due on day ${Number(String(p.start_date).slice(8, 10))} · ` : ''}{p.agreement_end ? `ends ${formatDay(p.agreement_end)}` : 'no end date'}{p.eb_service_no ? ` · EB ${p.eb_service_no}` : ''}</div></div>
       </div>
 
       <div className="grid lg:grid-cols-3 gap-4">
@@ -116,7 +124,10 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
                   {bills.length === 0 && <tr><td colSpan={5} className="px-3 py-4 text-ink-mute">{p.party_id ? 'No RN/ bills for this party yet.' : 'Link a party (Edit) to see its RN/ bills.'}</td></tr>}
                 </tbody>
               </table>
-              <p className="px-4 py-2 text-[11px] text-ink-mute">Commercial rent is billed from Invoices → Rental bill, and received through Payments.</p>
+              <p className="px-4 py-2 text-[11px] text-ink-mute">
+                Commercial rent is billed from Invoices → Rental bill, and received through Payments.
+                {siblings.length > 0 && <> These bills cover all shops of this party (also {siblings.map((x, i) => <span key={x.id}>{i > 0 ? ', ' : ''}<Link className="text-brand hover:underline" href={`/app/rentals/${x.id}`}>{x.name}</Link></span>)}); the pending amount is shown on the first shop.</>}
+              </p>
             </div>
           )}
 
@@ -145,7 +156,7 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
         <div className="space-y-4">
           <ReceiveForm propertyId={id} defaultMonth={defaultMonth} rent={Number(p.rent_amount)} maint={Number(p.maintenance_amount)} />
           <ApplyIncrement propertyId={id} currentRent={Number(p.rent_amount)} currentMaint={Number(p.maintenance_amount)}
-            suggestedRent={st.next_rent != null ? Number(st.next_rent) : null} suggestedDate={(st.next_increment_date as string | null) ?? null}
+            suggestedRent={st.next_rent != null ? Number(st.next_rent) : null} suggestedMaint={suggestedMaint} suggestedDate={(st.next_increment_date as string | null) ?? null}
             startDate={p.start_date} hasHistory={hist.length > 0} />
           <div className="card p-4">
             <div className="text-sm font-semibold mb-2">Rent history</div>

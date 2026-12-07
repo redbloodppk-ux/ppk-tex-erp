@@ -89,15 +89,15 @@ export function DeleteReceipt({ id }: { id: number }): React.ReactElement {
   );
 }
 
-export function ApplyIncrement({ propertyId, currentRent, currentMaint, suggestedRent, suggestedDate, startDate, hasHistory }: {
-  propertyId: number; currentRent: number; currentMaint: number; suggestedRent: number | null; suggestedDate: string | null;
+export function ApplyIncrement({ propertyId, currentRent, currentMaint, suggestedRent, suggestedMaint, suggestedDate, startDate, hasHistory }: {
+  propertyId: number; currentRent: number; currentMaint: number; suggestedRent: number | null; suggestedMaint: number | null; suggestedDate: string | null;
   startDate: string; hasHistory: boolean;
 }): React.ReactElement {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState(suggestedDate ?? todayIST());
   const [rent, setRent] = useState(String(suggestedRent ?? currentRent));
-  const [maint, setMaint] = useState(String(currentMaint));
+  const [maint, setMaint] = useState(String(suggestedMaint ?? currentMaint));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 

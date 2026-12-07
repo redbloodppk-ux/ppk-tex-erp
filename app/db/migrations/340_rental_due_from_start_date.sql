@@ -1,0 +1,24 @@
+-- 340 (applied live 2026-12-07 as 340_rental_due_from_start_date + 340b data).
+--
+-- fn_rental_months: rent falls due on the START DATE's day every month,
+--   the first one month after the start (start 19 Feb -> first due 19 Mar).
+--   Days 29-31 clamp to the month end. Months run from the month after the
+--   start month; each row's "month" is the month the rent falls due in.
+--     generate_series(date_trunc('month', start_date) + interval '1 month', ...)
+--     due_date = month + LEAST(day(start_date), last day of month) - 1
+--
+-- fn_rental_status:
+--   * Commercial RN/ bills are per PARTY; a party with several shops has its
+--     bill dues shown on its first shop (MIN(id)) only, so nothing doubles.
+--   * RN/ bills are overdue 10 days after the bill date.
+--   * % increments round UP to the next Rs 100:
+--       CEIL(rent * (1 + pct/100) / 100) * 100
+--
+-- 340b data (owner's figures, 7 Dec 2026):
+--   Varnaa Shop 1      rent 16,000 + GST            adv 60,000 16/8/24   start 5/9/24
+--   Varnaa Shop 2      rent 6,000 + GST, 6,000 cash adv 1,00,000 31/1/26 start 20/2/26
+--   Venkateswara Shop1 rent 8,000 + GST, 8,000 cash adv 1,00,000 26/11/24 start 1/12/24
+--   Venkateswara Shop2 8,000 cash only              adv 1,00,000 10/3/26 start 1/12/25
+--   All shops: +15% every 3 years. House 1 start 1/3/22 (Apr 2022 due 9,000 =
+--   6,000 + 3,000 half month of March); House 2 start 19/2/25.
+-- Full function bodies: see the live database (pg_get_functiondef).
