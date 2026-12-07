@@ -201,6 +201,13 @@ export async function fetchLedgerView(
   if (startDate) rentalQ = rentalQ.gte('receipt_date', startDate);
   if (endDate)   rentalQ = rentalQ.lte('receipt_date', endDate);
 
+  // Advance returned to a leaving tenant FROM this ledger (migration 341) — outflow.
+  let tenancyQ = sb.from('rental_tenancy')
+    .select('id, deposit_returned_date, deposit_returned, tenant_name, notes, property:property_id ( name )')
+    .eq('refund_ledger_id', numericId).gt('deposit_returned', 0);
+  if (startDate) tenancyQ = tenancyQ.gte('deposit_returned_date', startDate);
+  if (endDate)   tenancyQ = tenancyQ.lte('deposit_returned_date', endDate);
+
   let expensesSrcQ = sb.from('expense_entry')
     .select('id, pay_date, amount, category, notes')
     .eq('source_ledger_id', numericId);
@@ -318,7 +325,7 @@ export async function fetchLedgerView(
     .eq('id', numericId)
     .maybeSingle();
 
-  const [wagesRes, expensesRes, wagesSrcRes, expensesSrcRes, loanSrcRes, bankRes, openingLedgerRes, loanRepayRes, rentalRes] = await Promise.all([wagesQ, expensesQ, wagesSrcQ, expensesSrcQ, loanSrcQ, bankQ, openingLedgerQ, loanRepayQ, rentalQ]);
+  const [wagesRes, expensesRes, wagesSrcRes, expensesSrcRes, loanSrcRes, bankRes, openingLedgerRes, loanRepayRes, rentalRes, tenancyRes] = await Promise.all([wagesQ, expensesQ, wagesSrcQ, expensesSrcQ, loanSrcQ, bankQ, openingLedgerQ, loanRepayQ, rentalQ, tenancyQ]);
   if (wagesRes.error)    throw new Error(wagesRes.error.message);
   if (expensesRes.error) throw new Error(expensesRes.error.message);
   if (wagesSrcRes.error)    throw new Error(wagesSrcRes.error.message);
@@ -473,6 +480,20 @@ export async function fetchLedgerView(
       reference:    l.notes ?? null,
       inflow:       Number(l.amount ?? 0),
       outflow:      0,
+    });
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const t of ((tenancyRes?.data ?? []) as any[])) {
+    all.push({
+      key:          `rental-adv-${t.id}`,
+      source:       'rent',
+      date:         t.deposit_returned_date,
+      voucher:      `RTA/${t.id}`,
+      counterparty: [t.property?.name, t.tenant_name].filter(Boolean).join(' · ') || 'Tenant',
+      mode:         'Advance returned',
+      reference:    t.notes ?? null,
+      inflow:       0,
+      outflow:      Number(t.deposit_returned ?? 0),
     });
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

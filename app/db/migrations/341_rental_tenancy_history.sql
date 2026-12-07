@@ -1,0 +1,12 @@
+-- 341 (applied live 2026-12-07): tenant history.
+--  * rental_tenancy: past tenants of a rental (name, phone, party, start/end,
+--    rent at the time, advance held, advance returned + ledger it came from).
+--    The CURRENT tenant stays on rental_property.
+--  * fn_rental_change_tenant(...): one-step change — archives the current
+--    tenant, then marks the rental vacant or starts the new tenant (new start
+--    date, rent, advance; increment counted afresh; advance received posted as
+--    a rental_receipt kind 'advance' into the chosen Cash/Bank ledger).
+--  * fn_rental_months: dues over every tenancy (past: start -> end; current:
+--    start -> today), due on each tenancy's start day from the next month.
+--  * fn_cash_movements: + 'RTA-' advance returned in cash (outflow).
+-- Full bodies: see the live database (pg_get_functiondef).

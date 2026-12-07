@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server';
 import { PageHeader } from '@/app/components/page-header';
 import { formatRupee, formatDay, todayIST } from '@/lib/utils';
 import { ReceiveForm, DeleteReceipt, ApplyIncrement } from './rental-actions';
+import { ChangeTenant } from './change-tenant';
 
 export const metadata = { title: 'Rental' };
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,11 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
     sb.from('ledger').select('id, name, type:type_id!inner ( name )').eq('type.name', 'BANK').order('name'),
   ]);
   const banks = ((bankRows ?? []) as Array<{ id: number; name: string }>).map((b) => ({ id: b.id, name: b.name }));
+  const [{ data: tenancyRows }, { data: partyRows }] = await Promise.all([
+    sb.from('rental_tenancy').select('id, tenant_name, tenant_phone, start_date, end_date, rent_amount, maintenance_amount, deposit_amount, deposit_returned, notes, refund:refund_ledger_id ( name )').eq('property_id', id).order('start_date', { ascending: false }),
+    sb.from('party').select('id, name').eq('status', 'active').order('name').limit(2000),
+  ]);
+  const tenancies = (tenancyRows ?? []) as Array<{ id: number; tenant_name: string | null; tenant_phone: string | null; start_date: string; end_date: string; rent_amount: number; maintenance_amount: number; deposit_amount: number; deposit_returned: number; notes: string | null; refund: { name: string } | null }>;
   if (!p) notFound();
   const st = ((status ?? []) as Array<Record<string, unknown>>).find((r) => Number(r.property_id) === id) ?? {};
   const isHome = p.kind === 'home';
@@ -59,6 +65,9 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
     const { data } = await sb.from('rental_property').select('id, name').eq('party_id', p.party_id).neq('id', id).order('id');
     siblings = (data ?? []) as typeof siblings;
   }
+  const paidIn = (s0: string, e0: string): number => rcpts
+    .filter((r) => (r.kind === 'rent' || r.kind === 'maintenance') && r.for_month && r.for_month > s0.slice(0, 7) + '-01' && r.for_month <= e0)
+    .reduce((t, r) => t + Number(r.amount), 0);
   const totalReceived = rcpts.filter((r) => r.kind === 'rent' || r.kind === 'maintenance').reduce((t, r) => t + Number(r.amount), 0);
 
   return (
@@ -156,6 +165,9 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
         </div>
 
         <div className="space-y-4">
+          <ChangeTenant propertyId={id} isHome={isHome} isActive={p.status === 'active'}
+            current={{ tenant: p.tenant_name, deposit: Number(p.deposit_amount), rent: Number(p.rent_amount), maint: Number(p.maintenance_amount), partyId: p.party_id }}
+            pending={Number(st.amount_pending ?? 0)} parties={(partyRows ?? []) as Array<{ id: number; name: string }>} banks={banks} />
           <ReceiveForm propertyId={id} defaultMonth={defaultMonth} rent={Number(p.rent_amount)} maint={Number(p.maintenance_amount)} banks={banks} />
           <ApplyIncrement propertyId={id} currentRent={Number(p.rent_amount)} currentMaint={Number(p.maintenance_amount)}
             suggestedRent={st.next_rent != null ? Number(st.next_rent) : null} suggestedMaint={suggestedMaint} suggestedDate={(st.next_increment_date as string | null) ?? null}
@@ -167,6 +179,26 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
                 <li key={h.effective_from} className="flex justify-between"><span>from {formatDay(h.effective_from)}</span><span className="num">{formatRupee(h.rent_amount)}{Number(h.maintenance_amount) > 0 ? ` + ${formatRupee(h.maintenance_amount)}` : ''}</span></li>
               ))}
               <li className="flex justify-between text-ink-mute"><span>from {formatDay(p.start_date)} (start)</span><span className="num">{hist.length ? 'see first rate' : formatRupee(p.rent_amount)}</span></li>
+            </ul>
+          </div>
+          <div className="card p-4">
+            <div className="text-sm font-semibold mb-2">Tenants</div>
+            <ul className="text-sm space-y-2">
+              <li className={p.status === 'active' ? '' : 'text-ink-mute'}>
+                <div className="flex justify-between"><span className="font-medium">{p.status === 'active' ? (p.tenant_name || 'Current tenant') : 'Vacant'}</span><span className="text-[11px] text-ok">{p.status === 'active' ? 'current' : ''}</span></div>
+                {p.status === 'active' && <div className="text-[11px] text-ink-mute">from {formatDay(p.start_date)} · advance {formatRupee(p.deposit_amount)}{p.tenant_phone ? ` · ${p.tenant_phone}` : ''}</div>}
+                {p.status !== 'active' && <div className="text-[11px]">since {formatDay(p.agreement_end)}</div>}
+              </li>
+              {tenancies.map((t) => (
+                <li key={t.id} className="border-t border-line/60 pt-2">
+                  <div className="flex justify-between"><span>{t.tenant_name || 'Tenant'}</span><span className="text-[11px] text-ink-mute">{formatDay(t.start_date)} – {formatDay(t.end_date)}</span></div>
+                  <div className="text-[11px] text-ink-mute">
+                    rent {formatRupee(t.rent_amount)}{isHome ? ` · paid ${formatRupee(paidIn(t.start_date, t.end_date))}` : ''} · advance {formatRupee(t.deposit_amount)}, returned {formatRupee(t.deposit_returned)}{t.refund?.name ? ` (${t.refund.name === 'CASH' ? 'cash' : t.refund.name})` : ''}
+                    {t.notes ? ` · ${t.notes}` : ''}
+                  </div>
+                </li>
+              ))}
+              {tenancies.length === 0 && <li className="text-[11px] text-ink-mute border-t border-line/60 pt-2">No past tenants recorded.</li>}
             </ul>
           </div>
           {p.notes && <div className="card p-4 text-sm whitespace-pre-wrap"><div className="font-semibold mb-1">Notes</div>{p.notes}</div>}
