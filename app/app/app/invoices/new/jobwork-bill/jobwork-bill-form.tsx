@@ -98,6 +98,9 @@ interface FabricQualityRow {
    *  from per-metre to per-piece pricing: rate = pick_cost_per_m ×
    *  meter_per_pc, quantity = pieces, uom = pcs. */
   meter_per_pc: number | string | null;
+  /** Product type. 'sarees' are billed per saree at pick_cost_per_m AS
+   *  the per-saree rate (Society Saree: Rs 45 / saree), not × length. */
+  fabric_type?: string | null;
   /** Merge-delivery flag + common name. When two qualities share the
    *  same merged_name, their lines are rolled up into a single invoice
    *  line under that name. */
@@ -406,7 +409,7 @@ export function JobworkBillForm({ parties }: JobworkBillFormProps): React.ReactE
       if (qIds.length > 0) {
         const { data: qRows } = await sb
           .from('fabric_quality')
-          .select('id, code, name, hsn, pick_cost_per_m, meter_per_pc, is_merged, merged_name')
+          .select('id, code, name, hsn, pick_cost_per_m, meter_per_pc, fabric_type, is_merged, merged_name')
           .in('id', qIds);
         if (cancelled) return;
         const m = new Map<number, FabricQualityRow>();
@@ -485,7 +488,11 @@ export function JobworkBillForm({ parties }: JobworkBillFormProps): React.ReactE
       const towelLength = receiptTowel ? (receipt!.towel_length || masterTowelLen) : masterTowelLen;
       const isTowel = receiptTowel || (!receipt && masterTowelLen > 0);
       const pieces = receipt ? receipt.pieces_from_receipt : (it.pieces ?? 0);
-      const effectiveRate = isTowel ? round2(baseRate * towelLength) : baseRate;
+      // Sarees: the quality's rate is already PER SAREE (PPK, 2026-12-07:
+      // bill showed Rs 247.50 = 45 x 5.5; the society pays Rs 45 a saree,
+      // as on JB/26-27/0014-0016).
+      const perPieceRate = fq.fabric_type === 'sarees';
+      const effectiveRate = isTowel && !perPieceRate ? round2(baseRate * towelLength) : baseRate;
       const key = groupKey(fq);
       const existing = byKey.get(key);
       if (existing) {
@@ -921,7 +928,7 @@ export function JobworkBillForm({ parties }: JobworkBillFormProps): React.ReactE
           <div className="px-4 py-3 border-b border-line/60 bg-cloud/40">
             <h2 className="font-display font-bold text-sm">Bill lines (auto-calculated, not editable)</h2>
             <p className="text-[11px] text-ink-mute mt-0.5">
-              Towel qualities bill per piece: rate = pick cost/m × towel length. Others bill per metre.
+              Towel qualities bill per piece: rate = pick cost/m × towel length. Sarees bill per saree at the quality&apos;s rate. Others bill per metre.
             </p>
           </div>
           <table className="w-full text-sm">
@@ -956,10 +963,13 @@ export function JobworkBillForm({ parties }: JobworkBillFormProps): React.ReactE
                     {l.base_rate > 0 ? (
                       <>
                         <div>Rs {fmtMoney(l.rate)} / {l.uom}</div>
-                        {l.uom === 'pcs' && (
+                        {l.uom === 'pcs' && l.rate !== l.base_rate && (
                           <div className="text-[10px] text-ink-mute">
                             {fmtMoney(l.base_rate)} × {fmtMoney(l.towel_length)} m
                           </div>
+                        )}
+                        {l.uom === 'pcs' && l.rate === l.base_rate && (
+                          <div className="text-[10px] text-ink-mute">per saree</div>
                         )}
                       </>
                     ) : (
