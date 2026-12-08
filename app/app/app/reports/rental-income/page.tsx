@@ -31,11 +31,19 @@ export default async function RentalIncomePage({ searchParams }: { searchParams:
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabase as any;
   const [{ data: props }, { data: months }, { data: receipts }] = await Promise.all([
-    sb.from('rental_property').select('id, name, kind, party_id').order('kind').order('name'),
+    sb.from('rental_property').select('id, name, kind, party_id, start_date, rent_amount, maintenance_amount').order('kind').order('name'),
     sb.rpc('fn_rental_months'),
     sb.from('rental_receipt').select('property_id, for_month, receipt_date, kind, amount').in('kind', ['rent', 'maintenance']).limit(10000),
   ]);
-  const properties = (props ?? []) as Array<{ id: number; name: string; kind: 'home' | 'commercial'; party_id: number | null }>;
+  const properties = (props ?? []) as Array<{ id: number; name: string; kind: 'home' | 'commercial'; party_id: number | null; start_date: string; rent_amount: number; maintenance_amount: number }>;
+  const { data: rateRows } = await sb.from('rental_rate_history').select('property_id, effective_from, rent_amount, maintenance_amount').order('effective_from');
+  const rates = (rateRows ?? []) as Array<{ property_id: number; effective_from: string; rent_amount: number; maintenance_amount: number }>;
+  // Rent (GST part) and maintenance (cash/exempt part) of a shop on a date.
+  const rateAt = (pid: number, d: string): { rent: number; maint: number } => {
+    const h = rates.filter((r) => r.property_id === pid && r.effective_from <= d).pop();
+    const p = properties.find((x) => x.id === pid)!;
+    return { rent: Number(h?.rent_amount ?? p.rent_amount), maint: Number(h?.maintenance_amount ?? p.maintenance_amount) };
+  };
   const partyIds = properties.filter((p) => p.kind === 'commercial' && p.party_id).map((p) => p.party_id as number);
   const { data: invs } = partyIds.length
     ? await sb.from('invoice').select('id, party_id, invoice_date, total, amount_paid, balance, invoice_line ( taxable_amount, gst_rate_pct, cgst_amount, sgst_amount, igst_amount, total_amount )')
@@ -55,18 +63,38 @@ export default async function RentalIncomePage({ searchParams }: { searchParams:
   for (const r of (receipts ?? []) as Array<{ property_id: number; for_month: string | null; receipt_date: string; amount: number }>) {
     cell(Number(r.property_id), (r.for_month ?? r.receipt_date).slice(0, 7)).received += Number(r.amount);
   }
-  const propOfParty = new Map(properties.filter((p) => p.kind === 'commercial' && p.party_id).map((p) => [p.party_id as number, p.id]));
+  // A party can rent several shops but gets ONE RN/ bill. Split each bill
+  // between its shops: the GST rent part by each shop's rent, the exempt
+  // (cash/maintenance) part by each shop's maintenance — as on the bill date.
+  const shopsOfParty = new Map<number, typeof properties>();
+  for (const p of properties) if (p.kind === 'commercial' && p.party_id) shopsOfParty.set(p.party_id, [...(shopsOfParty.get(p.party_id) ?? []), p]);
+  const split = (amount: number, weights: Array<{ id: number; w: number }>): Array<{ id: number; v: number }> => {
+    const tot = weights.reduce((t, x) => t + x.w, 0);
+    if (weights.length === 0) return [];
+    if (tot <= 0) return [{ id: weights[0].id, v: amount }];
+    return weights.map((x) => ({ id: x.id, v: (amount * x.w) / tot }));
+  };
   for (const inv of (invs ?? []) as Array<{ party_id: number; invoice_date: string; total: number; amount_paid: number; invoice_line: Array<{ taxable_amount: number; gst_rate_pct: number; cgst_amount: number; sgst_amount: number; igst_amount: number; total_amount: number }> }>) {
-    const pid = propOfParty.get(inv.party_id); if (pid == null) continue;
-    let income = 0, gst = 0;
+    const all = shopsOfParty.get(inv.party_id); if (!all?.length) continue;
+    const shops = all.filter((p) => p.start_date <= inv.invoice_date);
+    const use = shops.length ? shops : [all[0]];
+    let rentPart = 0, exemptPart = 0, gst = 0;
     for (const l of inv.invoice_line ?? []) {
-      income += Number(l.taxable_amount);
+      if (Number(l.gst_rate_pct) > 0) rentPart += Number(l.taxable_amount); else exemptPart += Number(l.taxable_amount);
       gst += Number(l.cgst_amount) + Number(l.sgst_amount) + Number(l.igst_amount);
     }
-    const total = Number(inv.total) || income + gst;
+    const total = Number(inv.total) || rentPart + exemptPart + gst;
     const paidShare = total > 0 ? Number(inv.amount_paid) / total : 0;
-    const c = cell(pid, inv.invoice_date.slice(0, 7));
-    c.due += income; c.gst += gst; c.received += income * paidShare; // received net of GST, pro-rata
+    const ym = inv.invoice_date.slice(0, 7);
+    const w = use.map((p) => ({ id: p.id, ...rateAt(p.id, inv.invoice_date) }));
+    const rentSplit = split(rentPart, w.map((x) => ({ id: x.id, w: x.rent })));
+    const gstSplit = split(gst, w.map((x) => ({ id: x.id, w: x.rent })));
+    const exSplit = split(exemptPart, w.map((x) => ({ id: x.id, w: x.maint })));
+    for (const x of w) {
+      const inc = (rentSplit.find((r) => r.id === x.id)?.v ?? 0) + (exSplit.find((r) => r.id === x.id)?.v ?? 0);
+      const c = cell(x.id, ym);
+      c.due += inc; c.gst += gstSplit.find((r) => r.id === x.id)?.v ?? 0; c.received += inc * paidShare; // net of GST, pro-rata
+    }
   }
 
   const today = todayIST();
