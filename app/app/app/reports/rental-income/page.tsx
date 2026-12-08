@@ -94,6 +94,10 @@ export default async function RentalIncomePage({ searchParams }: { searchParams:
       const inc = (rentSplit.find((r) => r.id === x.id)?.v ?? 0) + (exSplit.find((r) => r.id === x.id)?.v ?? 0);
       const c = cell(x.id, ym);
       c.due += inc; c.gst += gstSplit.find((r) => r.id === x.id)?.v ?? 0; c.received += inc * paidShare; // net of GST, pro-rata
+      // Cash part not on this bill (e.g. Apr-Sep 2026 bills carried only the
+      // GST rent): still due; it is received through rental_receipt entries.
+      const unbilled = x.maint - (exSplit.find((r) => r.id === x.id)?.v ?? 0);
+      if (unbilled > 0.5) c.due += unbilled;
     }
   }
 
