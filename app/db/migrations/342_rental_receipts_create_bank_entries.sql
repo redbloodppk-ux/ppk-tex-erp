@@ -1,0 +1,14 @@
+-- 342 (applied live 2026-12-08 as 342a/342b/342c): one entry does both jobs.
+--  * rental_receipt.bank_entry_id, rental_tenancy.refund_bank_entry_id,
+--    rental_property.bank_category_id (House 1 -> HOUSE 1 RENT, House 2 ->
+--    HOUSE 2 RENT; new rentals get "<NAME> RENT" auto-created).
+--  * Ledger RENTAL ADVANCE (DEPOSITS) (LIABILITY) + bank_category RENTAL_ADVANCE.
+--  * fn_rental_receipt_save(...): inserts bank_entry (in: bank/cash <- RENTAL
+--    INCOME, or <- RENTAL ADVANCE for advances) + the rental_receipt linked to it.
+--  * fn_rental_receipt_cancel_bank(id): cancels the linked bank entry; the app
+--    then removes the receipt row.
+--  * fn_rental_change_tenant: advance returned = bank_entry out; advance
+--    received via fn_rental_receipt_save.
+--  * fn_cash_movements + ledger view skip rental rows that have a bank entry
+--    (already counted through the bank entry).
+-- Full bodies: see the live database (pg_get_functiondef).

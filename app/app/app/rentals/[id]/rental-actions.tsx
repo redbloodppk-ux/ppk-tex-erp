@@ -42,9 +42,11 @@ export function ReceiveForm({ propertyId, defaultMonth, rent, maint, banks }: {
     if (!(amt > 0)) { setMsg('Enter the amount received.'); return; }
     if (mode !== 'Cash' && !bankId) { setMsg('Choose the bank account the money went into.'); return; }
     setBusy(true);
-    const { error } = await db().from('rental_receipt').insert({
-      property_id: propertyId, receipt_date: date, for_month: `${forMonth}-01`, kind, amount: amt, mode,
-      dest_ledger_id: mode === 'Cash' ? CASH_LEDGER_ID : Number(bankId), notes: notes.trim() || null,
+    // One step: saves the payment AND its Bank Entry (bank/cash <- RENTAL INCOME). Migration 342.
+    const sb = createClient() as unknown as { rpc: (f: string, a: Record<string, unknown>) => Promise<{ error: { message: string } | null }> };
+    const { error } = await sb.rpc('fn_rental_receipt_save', {
+      p_property: propertyId, p_date: date, p_for_month: `${forMonth}-01`, p_kind: kind, p_amount: amt, p_mode: mode,
+      p_ledger: mode === 'Cash' ? CASH_LEDGER_ID : Number(bankId), p_notes: notes.trim() || null,
     });
     setBusy(false);
     if (error) { setMsg(error.message); return; }
@@ -77,7 +79,7 @@ export function ReceiveForm({ propertyId, defaultMonth, rent, maint, banks }: {
         )}
         <div><label className="label">Notes</label><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
       </div>
-      <p className="text-[11px] text-ink-mute">{mode === 'Cash' ? 'Adds to cash in hand (Cash Book).' : 'Shows as money in, in that bank\'s ledger.'}</p>
+      <p className="text-[11px] text-ink-mute">Creates the Bank Entry for you ({mode === 'Cash' ? 'Cash' : 'bank'} ← RENTAL INCOME). Don&apos;t make a separate Bank Entry for this rent.</p>
       {msg && <p className={msg === 'Saved.' ? 'text-sm text-ok' : 'text-sm text-err'}>{msg}</p>}
       <button className="btn-primary" disabled={busy}>{busy && <Loader2 className="w-4 h-4 animate-spin" />} Save payment</button>
     </form>
@@ -90,8 +92,11 @@ export function DeleteReceipt({ id }: { id: number }): React.ReactElement {
   return (
     <button type="button" className="text-ink-mute hover:text-err disabled:opacity-40" disabled={busy} title="Delete"
       onClick={async () => {
-        if (!confirm('Delete this payment entry?')) return;
+        if (!confirm('Delete this payment entry? Its Bank Entry will be cancelled too.')) return;
         setBusy(true);
+        const sb = createClient() as unknown as { rpc: (f: string, a: Record<string, unknown>) => Promise<{ error: { message: string } | null }> };
+        const c = await sb.rpc('fn_rental_receipt_cancel_bank', { p_id: id });
+        if (c.error) { setBusy(false); alert(c.error.message); return; }
         const { error } = await db().from('rental_receipt').delete().eq('id', id);
         setBusy(false);
         if (error) alert(error.message); else router.refresh();

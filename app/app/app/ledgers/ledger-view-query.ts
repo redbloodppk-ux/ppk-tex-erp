@@ -197,14 +197,15 @@ export async function fetchLedgerView(
   // Home rent received INTO this cash/bank ledger (migration 339) — inflow.
   let rentalQ = sb.from('rental_receipt')
     .select('id, receipt_date, amount, kind, notes, property:property_id ( name, tenant_name )')
-    .eq('dest_ledger_id', numericId);
+    .eq('dest_ledger_id', numericId)
+    .is('bank_entry_id', null); // linked ones already appear via their bank entry (migration 342)
   if (startDate) rentalQ = rentalQ.gte('receipt_date', startDate);
   if (endDate)   rentalQ = rentalQ.lte('receipt_date', endDate);
 
   // Advance returned to a leaving tenant FROM this ledger (migration 341) — outflow.
   let tenancyQ = sb.from('rental_tenancy')
     .select('id, deposit_returned_date, deposit_returned, tenant_name, notes, property:property_id ( name )')
-    .eq('refund_ledger_id', numericId).gt('deposit_returned', 0);
+    .eq('refund_ledger_id', numericId).gt('deposit_returned', 0).is('refund_bank_entry_id', null);
   if (startDate) tenancyQ = tenancyQ.gte('deposit_returned_date', startDate);
   if (endDate)   tenancyQ = tenancyQ.lte('deposit_returned_date', endDate);
 

@@ -27,7 +27,7 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
   const [{ data: p }, { data: status }, { data: receipts }, { data: history }, { data: bankRows }] = await Promise.all([
     sb.from('rental_property').select('*').eq('id', id).maybeSingle(),
     sb.rpc('fn_rental_status'),
-    sb.from('rental_receipt').select('id, receipt_date, for_month, kind, amount, mode, notes, dest:dest_ledger_id ( name )').eq('property_id', id).order('receipt_date', { ascending: false }).limit(500),
+    sb.from('rental_receipt').select('id, receipt_date, for_month, kind, amount, mode, notes, dest:dest_ledger_id ( name ), be:bank_entry_id ( entry_no )').eq('property_id', id).order('receipt_date', { ascending: false }).limit(500),
     sb.from('rental_rate_history').select('effective_from, rent_amount, maintenance_amount, notes').eq('property_id', id).order('effective_from', { ascending: false }),
     sb.from('ledger').select('id, name, type:type_id!inner ( name )').eq('type.name', 'BANK').order('name'),
   ]);
@@ -53,7 +53,7 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
       .eq('party_id', p.party_id).like('invoice_no', 'RN/%').neq('status', 'cancelled').order('invoice_date', { ascending: false }).limit(200);
     bills = (data ?? []) as typeof bills;
   }
-  const rcpts = (receipts ?? []) as Array<{ id: number; receipt_date: string; for_month: string | null; kind: string; amount: number; mode: string | null; notes: string | null; dest: { name: string } | null }>;
+  const rcpts = (receipts ?? []) as Array<{ id: number; receipt_date: string; for_month: string | null; kind: string; amount: number; mode: string | null; notes: string | null; dest: { name: string } | null; be: { entry_no: string } | null }>;
   const hist = (history ?? []) as Array<{ effective_from: string; rent_amount: number; maintenance_amount: number; notes: string | null }>;
   const oldestUnpaid = [...months].reverse().find((m) => m.rent_paid + m.maint_paid < m.rent_due + m.maint_due);
   const defaultMonth = (oldestUnpaid?.month ?? today).slice(0, 7);
@@ -153,7 +153,7 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
                     <td className="px-3">{KIND[r.kind] ?? r.kind}</td>
                     <td className="px-3">{r.for_month ? monthLabel(r.for_month) : '—'}</td>
                     <td className="px-3 text-right num">{formatRupee(r.amount)}</td>
-                    <td className="px-3">{r.mode ?? ''}{r.dest?.name && r.dest.name !== 'CASH' ? <div className="text-[10px] text-ink-mute">{r.dest.name}</div> : null}</td>
+                    <td className="px-3">{r.mode ?? ''}{r.dest?.name && r.dest.name !== 'CASH' ? <div className="text-[10px] text-ink-mute">{r.dest.name}</div> : null}{r.be?.entry_no ? <div className="text-[10px] text-ink-mute">{r.be.entry_no}</div> : null}</td>
                     <td className="px-3 text-xs text-ink-mute">{r.notes ?? ''}</td>
                     <td className="px-3"><DeleteReceipt id={r.id} /></td>
                   </tr>
@@ -168,7 +168,15 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
           <ChangeTenant propertyId={id} isHome={isHome} isActive={p.status === 'active'}
             current={{ tenant: p.tenant_name, deposit: Number(p.deposit_amount), rent: Number(p.rent_amount), maint: Number(p.maintenance_amount), partyId: p.party_id }}
             pending={Number(st.amount_pending ?? 0)} parties={(partyRows ?? []) as Array<{ id: number; name: string }>} banks={banks} />
-          <ReceiveForm propertyId={id} defaultMonth={defaultMonth} rent={Number(p.rent_amount)} maint={Number(p.maintenance_amount)} banks={banks} />
+          {isHome ? (
+            <ReceiveForm propertyId={id} defaultMonth={defaultMonth} rent={Number(p.rent_amount)} maint={Number(p.maintenance_amount)} banks={banks} />
+          ) : (
+            <div className="card p-4 text-sm">
+              <div className="font-semibold mb-1">Receiving shop rent</div>
+              <p className="text-xs text-ink-mute mb-2">Shop rent is received against the RN/ rental bill, so the bill shows as paid and the bank/cash is updated.</p>
+              <Link href="/app/payments" className="btn-secondary">Go to Payments → Receive</Link>
+            </div>
+          )}
           <ApplyIncrement propertyId={id} currentRent={Number(p.rent_amount)} currentMaint={Number(p.maintenance_amount)}
             suggestedRent={st.next_rent != null ? Number(st.next_rent) : null} suggestedMaint={suggestedMaint} suggestedDate={(st.next_increment_date as string | null) ?? null}
             startDate={p.start_date} hasHistory={hist.length > 0} />
