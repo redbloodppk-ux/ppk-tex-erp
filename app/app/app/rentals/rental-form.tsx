@@ -121,6 +121,9 @@ export function RentalForm({ initial, parties }: { initial?: RentalInitial; part
         {f.kind === 'commercial' && (
           <L label="GST on rent"><select className="input" value={f.gst_applicable ? 'y' : 'n'} onChange={(e) => set('gst_applicable', e.target.value === 'y')}><option value="y">Yes (18%)</option><option value="n">No</option></select></L>
         )}
+        {f.kind === 'commercial' && (
+          <L label="EB service no."><input className="input" value={f.eb_service_no} onChange={(e) => set('eb_service_no', e.target.value)} placeholder="e.g. 04-003-003-4551" /></L>
+        )}
       </div>
       <div className="grid sm:grid-cols-4 gap-3">
         <L label="Rent start date *" hint="Rent falls due on this date every month, from the next month"><input type="date" className="input" value={f.start_date} onChange={(e) => set('start_date', e.target.value)} /></L>
