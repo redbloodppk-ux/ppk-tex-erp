@@ -110,6 +110,22 @@ export default async function RentalIncomePage({ searchParams }: { searchParams:
     const ym = inv.invoice_date.slice(0, 7);
     if (!firstBill.has(inv.party_id) || ym < firstBill.get(inv.party_id)!) firstBill.set(inv.party_id, ym);
   }
+  // Past tenants of a shop (rental_tenancy): their months were due at their rent.
+  const { data: tenRows } = await sb.from('rental_tenancy').select('property_id, start_date, end_date, rent_amount, maintenance_amount');
+  for (const t of (tenRows ?? []) as Array<{ property_id: number; start_date: string; end_date: string; rent_amount: number; maintenance_amount: number }>) {
+    const p = properties.find((x) => x.id === t.property_id);
+    if (!p || p.kind !== 'commercial') continue;
+    const dd = Number(t.start_date.slice(8, 10));
+    const d = new Date(`${t.start_date.slice(0, 7)}-01T00:00:00Z`);
+    for (;;) {
+      d.setUTCMonth(d.getUTCMonth() + 1);
+      const ym = d.toISOString().slice(0, 7);
+      const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+      const due = `${ym}-${String(Math.min(dd, last)).padStart(2, '0')}`;
+      if (due > t.end_date || ym > today.slice(0, 7)) break;
+      cell(p.id, ym).due += Number(t.rent_amount) + Number(t.maintenance_amount);
+    }
+  }
   for (const p of properties) {
     if (p.kind !== 'commercial' || !p.party_id) continue;
     const stop = firstBill.get(p.party_id) ?? '9999-12';
