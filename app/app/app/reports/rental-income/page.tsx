@@ -97,7 +97,27 @@ export default async function RentalIncomePage({ searchParams }: { searchParams:
     }
   }
 
+  // Before a party's first RN/ bill (bills start Apr 2026) shop rent was not
+  // billed in the app: count what was due from each shop's start date, month
+  // by month (first due one month after the start), at the rate of that month.
   const today = todayIST();
+  const firstBill = new Map<number, string>();
+  for (const inv of (invs ?? []) as Array<{ party_id: number; invoice_date: string }>) {
+    const ym = inv.invoice_date.slice(0, 7);
+    if (!firstBill.has(inv.party_id) || ym < firstBill.get(inv.party_id)!) firstBill.set(inv.party_id, ym);
+  }
+  for (const p of properties) {
+    if (p.kind !== 'commercial' || !p.party_id) continue;
+    const stop = firstBill.get(p.party_id) ?? '9999-12';
+    const d = new Date(`${p.start_date.slice(0, 7)}-01T00:00:00Z`);
+    for (;;) {
+      d.setUTCMonth(d.getUTCMonth() + 1);
+      const ym = d.toISOString().slice(0, 7);
+      if (ym >= stop || ym > today.slice(0, 7)) break;
+      const r = rateAt(p.id, `${ym}-01`);
+      cell(p.id, ym).due += r.rent + r.maint;
+    }
+  }
   const allYms = [...new Set([...data.values()].flatMap((m) => [...m.keys()]))].sort();
   const fys = [...new Set(allYms.map((ym) => fyOf(`${ym}-01`)))].sort((a, b) => b - a);
   const curFy = fyOf(today);
