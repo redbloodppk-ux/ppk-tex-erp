@@ -21,6 +21,12 @@ export interface RentalInitial {
 
 const s = (v: unknown): string => (v == null ? '' : String(v));
 
+// Defined OUTSIDE the form: a component created inside it is a new type on
+// every keystroke, so React remounts the input and focus is lost.
+function L({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }): React.ReactElement {
+  return <div><label className="label">{label}</label>{children}{hint && <p className="text-[11px] text-ink-mute mt-1">{hint}</p>}</div>;
+}
+
 export function RentalForm({ initial, parties }: { initial?: RentalInitial; parties: Array<{ id: number; name: string }> }): React.ReactElement {
   const router = useRouter();
   const isEdit = initial?.id != null;
@@ -72,10 +78,6 @@ export function RentalForm({ initial, parties }: { initial?: RentalInitial; part
     router.push(`/app/rentals/${res.data.id}`);
     router.refresh();
   }
-
-  const L = ({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) => (
-    <div><label className="label">{label}</label>{children}{hint && <p className="text-[11px] text-ink-mute mt-1">{hint}</p>}</div>
-  );
 
   return (
     <form onSubmit={submit} className="card p-5 space-y-4 max-w-3xl">
