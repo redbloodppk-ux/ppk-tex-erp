@@ -71,13 +71,13 @@ export default async function RentalIncomePage({ searchParams }: { searchParams:
   const split = (amount: number, weights: Array<{ id: number; w: number }>): Array<{ id: number; v: number }> => {
     const tot = weights.reduce((t, x) => t + x.w, 0);
     if (weights.length === 0) return [];
-    if (tot <= 0) return [{ id: weights[0].id, v: amount }];
+    if (tot <= 0) return [{ id: weights[0]!.id, v: amount }];
     return weights.map((x) => ({ id: x.id, v: (amount * x.w) / tot }));
   };
   for (const inv of (invs ?? []) as Array<{ party_id: number; invoice_date: string; total: number; amount_paid: number; invoice_line: Array<{ taxable_amount: number; gst_rate_pct: number; cgst_amount: number; sgst_amount: number; igst_amount: number; total_amount: number }> }>) {
     const all = shopsOfParty.get(inv.party_id); if (!all?.length) continue;
     const shops = all.filter((p) => p.start_date <= inv.invoice_date);
-    const use = shops.length ? shops : [all[0]];
+    const use = shops.length ? shops : [all[0]!];
     let rentPart = 0, exemptPart = 0, gst = 0;
     for (const l of inv.invoice_line ?? []) {
       if (Number(l.gst_rate_pct) > 0) rentPart += Number(l.taxable_amount); else exemptPart += Number(l.taxable_amount);
