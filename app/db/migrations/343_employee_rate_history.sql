@@ -1,0 +1,10 @@
+-- 343 (applied live 2026-12-10): employee_rate_history.
+--  * One row per change: effective_from, weekly_salary, default_sheds, active.
+--  * Baseline row (2000-01-01) = values as of 10-Dec-2026 for everyone, except
+--    KAMACHI (4400, sheds 1,3 -> 6600, 1,3,4 from 8-Dec), A WINDER (none ->
+--    2200, shed 2 from 8-Dec) and PACHAIYAMAAL (active, 2,4 -> left 8-Dec).
+--  * trg_employee_rate_history: any change to weekly_salary / default_sheds /
+--    status on the Employees page records a row effective that day (IST).
+--  * lib/wages/week-employees.ts reads the values in force at the END of each
+--    wage week, so old weeks keep their old salary and sheds.
+-- Full DDL: see the live database.

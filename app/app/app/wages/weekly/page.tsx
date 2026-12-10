@@ -20,6 +20,7 @@ import { ExportButtons } from './export-buttons';
 import { WeaverRangeExport } from './weaver-range-export';
 import { recordDateBounds, clampDate, SOURCES as DATE_SOURCES } from '@/lib/reports/record-bounds';
 import { loadWinderAllocation, type WinderInfo } from '@/lib/wages/winder-allocation-data';
+import { loadWeekEmployees } from '@/lib/wages/week-employees';
 import { loadUnrecordedShifts, describeShift } from '@/lib/attendance/unrecorded-shifts';
 import { fetchAll } from '@/lib/supabase/fetch-all';
 
@@ -228,13 +229,9 @@ export default async function WeeklyWagesPage({ searchParams }: PageProps): Prom
   const weekNo = fyRow?.week_no ?? 0;
 
   // All active employees, grouped below by wage_alloc_basis.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: empRaw } = await (supabase as any)
-    .from('employee')
-    .select('id, full_name, code, role, wage_alloc_basis, weekly_salary, default_sheds')
-    .eq('status', 'active')
-    .order('full_name');
-  const allEmployees = (empRaw ?? []) as EmployeeRow[];
+  // Same roster + salary-as-of-the-week rule as the exports and the wage
+  // form (lib/wages/week-employees.ts, migration 343).
+  const allEmployees = (await loadWeekEmployees(supabase, weekStart, weekEnd)) as unknown as EmployeeRow[];
   const employees = allEmployees.filter((e) => e.wage_alloc_basis === 'weekly');
   const loomShiftEmps = allEmployees.filter((e) => e.wage_alloc_basis === 'loom_shifts');
   const metreEmps = allEmployees.filter((e) => e.wage_alloc_basis === 'metres');
