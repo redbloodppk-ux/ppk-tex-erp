@@ -66,6 +66,7 @@ export async function loadWinderAllocation(
   const idleSlotKeys: string[] = [];
   const workingDayIds: number[] = [];
   const slotByDayId = new Map<number, string>();
+  const seenKeys = new Set<string>();
   for (const d of (daysRaw ?? []) as Array<{
     id: number;
     attendance_date: string | null;
@@ -75,6 +76,7 @@ export async function loadWinderAllocation(
   }>) {
     // Older rows predate the column; treat a missing value as "in the
     // week", which is the default the migration set.
+    if (d.attendance_date && d.shift) seenKeys.add(`${d.attendance_date}:${d.shift}`);
     if (d.counts_in_week === false) continue;
     if (!d.attendance_date || !d.shift) continue;
     const key = `${d.attendance_date}:${d.shift}`;
@@ -84,6 +86,25 @@ export async function loadWinderAllocation(
       slotByDayId.set(d.id, key);
     } else {
       idleSlotKeys.push(key);
+    }
+  }
+
+  // 1b) A week still in progress has no attendance rows yet for the days
+  //     ahead. Without them the week looked like 7 shifts instead of 13 and
+  //     the box rate nearly doubled (PPK, 10-Dec-2026: Pachaiyamaal showed
+  //     Rs 314.29 for one box instead of Rs 169.23). Every standard shift of
+  //     the week - each morning and night, except Sunday night - that has no
+  //     row yet joins the denominator as a box that pays nobody (yet).
+  //     Only days from TODAY onward: a past day with no rows (e.g. Sat
+  //     10-Oct-2026, a settled week) keeps computing exactly as it was paid.
+  const todayIst = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
+  for (let d = new Date(`${weekStart}T00:00:00Z`); d.toISOString().slice(0, 10) <= weekEnd; d.setUTCDate(d.getUTCDate() + 1)) {
+    const date = d.toISOString().slice(0, 10);
+    if (date < todayIst) continue;
+    const shifts = d.getUTCDay() === 0 ? ['morning'] : ['morning', 'night'];
+    for (const sh of shifts) {
+      const key = `${date}:${sh}`;
+      if (!seenKeys.has(key)) idleSlotKeys.push(key);
     }
   }
 
