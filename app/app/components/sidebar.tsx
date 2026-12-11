@@ -163,7 +163,7 @@ const NAV: NavItem[] = [
 ];
 
 const GROUP_ORDER: readonly LabelledGroupKey[] = [
-  'sales', 'inventory', 'production', 'people', 'finance', 'insights', 'admin',
+  'sales', 'inventory', 'production', 'finance', 'people', 'insights', 'admin',
 ];
 
 const GROUP_LABEL: Record<LabelledGroupKey, string> = {
