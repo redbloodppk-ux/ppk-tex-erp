@@ -58,6 +58,9 @@ interface WeaverOption {
   id: number;
   code: string;
   full_name: string;
+  /** Inactive weavers are loaded too, so a log saved with someone who has
+   *  since been marked inactive still shows their name (ACTING 1, 11-Dec-2026). */
+  status?: string;
 }
 
 /** Shed-level state: one weaver per slot (employee_id), plus per-loom metres. */
@@ -266,9 +269,8 @@ export default function ShiftLogPage(): React.ReactElement {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (supabase as any)
             .from('employee')
-            .select('id, code, full_name')
+            .select('id, code, full_name, status')
             .eq('role', 'weaver')
-            .eq('status', 'active')
             .order('full_name'),
           supabase
             .from('system_config')
@@ -995,7 +997,8 @@ function ShedCard({
               shed.weavers.filter((_, i) => i !== slotIdx && shed.weavers[i] !== ''),
             );
             const availableOptions = weaverOptions.filter(
-              (opt) => String(opt.id) === empId || !takenElsewhere.has(String(opt.id)),
+              (opt) => String(opt.id) === empId
+                || (opt.status === 'active' && !takenElsewhere.has(String(opt.id))),
             );
             return (
             <div key={slotIdx} className="flex items-center gap-1.5">
@@ -1010,6 +1013,7 @@ function ShedCard({
                   <option key={opt.id} value={String(opt.id)}>
                     {opt.full_name}
                     {opt.code ? ` (${opt.code})` : ''}
+                    {opt.status && opt.status !== 'active' ? ' — inactive' : ''}
                   </option>
                 ))}
               </select>
