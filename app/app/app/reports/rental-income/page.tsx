@@ -12,7 +12,7 @@ import { createClient } from '@/lib/supabase/server';
 import { PageHeader } from '@/app/components/page-header';
 import { ExcelExportButton } from '@/app/components/excel-export-button';
 import type { ExcelColumn } from '@/lib/xlsx';
-import { formatRupee, todayIST } from '@/lib/utils';
+import { formatRupee, formatDay, todayIST } from '@/lib/utils';
 
 export const metadata = { title: 'Rental Income' };
 export const dynamic = 'force-dynamic';
@@ -22,7 +22,9 @@ const fyOf = (iso: string): number => { const y = Number(iso.slice(0, 4)); retur
 const fyLabel = (y: number): string => `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
 const mLabel = (ym: string): string => `${MON[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 
-interface Cell { due: number; received: number; gst: number }
+/** dueBy: date after which an unpaid amount is LATE (red); before it, grey.
+ *  expected: a shop month not billed yet - shown, never counted in totals. */
+interface Cell { due: number; received: number; gst: number; dueBy?: string; expected?: number }
 const empty = (): Cell => ({ due: 0, received: 0, gst: 0 });
 
 export default async function RentalIncomePage({ searchParams }: { searchParams: Promise<{ fy?: string }> }) {
@@ -57,8 +59,10 @@ export default async function RentalIncomePage({ searchParams }: { searchParams:
     let c = m.get(ym); if (!c) { c = empty(); m.set(ym, c); }
     return c;
   };
-  for (const r of (months ?? []) as Array<{ property_id: number; month: string; rent_due: number; maint_due: number }>) {
-    cell(Number(r.property_id), r.month.slice(0, 7)).due += Number(r.rent_due) + Number(r.maint_due);
+  for (const r of (months ?? []) as Array<{ property_id: number; month: string; rent_due: number; maint_due: number; due_date: string }>) {
+    const c = cell(Number(r.property_id), r.month.slice(0, 7));
+    c.due += Number(r.rent_due) + Number(r.maint_due);
+    if (r.due_date && (!c.dueBy || r.due_date > c.dueBy)) c.dueBy = r.due_date;
   }
   for (const r of (receipts ?? []) as Array<{ property_id: number; for_month: string | null; receipt_date: string; amount: number }>) {
     cell(Number(r.property_id), (r.for_month ?? r.receipt_date).slice(0, 7)).received += Number(r.amount);
@@ -93,6 +97,10 @@ export default async function RentalIncomePage({ searchParams }: { searchParams:
     for (const x of w) {
       const inc = (rentSplit.find((r) => r.id === x.id)?.v ?? 0) + (exSplit.find((r) => r.id === x.id)?.v ?? 0);
       const c = cell(x.id, ym);
+      // An RN/ bill is late 10 days after its date (same rule as Rentals).
+      const late = new Date(`${inv.invoice_date}T00:00:00Z`); late.setUTCDate(late.getUTCDate() + 10);
+      const lateIso = late.toISOString().slice(0, 10);
+      if (!c.dueBy || lateIso > c.dueBy) c.dueBy = lateIso;
       c.due += inc; c.gst += gstSplit.find((r) => r.id === x.id)?.v ?? 0; c.received += inc * paidShare; // net of GST, pro-rata
       // Cash part not on this bill (e.g. Apr-Sep 2026 bills carried only the
       // GST rent): still due; it is received through rental_receipt entries.
@@ -139,6 +147,26 @@ export default async function RentalIncomePage({ searchParams }: { searchParams:
       const on = `${ym}-01` < p.start_date ? p.start_date : `${ym}-01`;
       const r = rateAt(p.id, on);
       cell(p.id, ym).due += r.rent + r.maint;
+      d.setUTCMonth(d.getUTCMonth() + 1);
+    }
+  }
+  // Months from the first RN/ bill up to this month with no bill yet for the
+  // party (e.g. December before the 31-Dec bill): show what will be billed.
+  const billedYms = new Map<number, Set<string>>();
+  for (const inv of (invs ?? []) as Array<{ party_id: number; invoice_date: string }>) {
+    const set = billedYms.get(inv.party_id) ?? new Set<string>(); set.add(inv.invoice_date.slice(0, 7)); billedYms.set(inv.party_id, set);
+  }
+  for (const p of properties) {
+    if (p.kind !== 'commercial' || !p.party_id) continue;
+    const first = firstBill.get(p.party_id); if (!first) continue;
+    const d = new Date(`${first}-01T00:00:00Z`);
+    for (;;) {
+      const ym = d.toISOString().slice(0, 7);
+      if (ym > today.slice(0, 7)) break;
+      if (!billedYms.get(p.party_id)?.has(ym) && `${ym}-01` >= p.start_date.slice(0, 7) + '-01') {
+        const r = rateAt(p.id, `${ym}-01`);
+        if (r.rent + r.maint > 0) cell(p.id, ym).expected = r.rent + r.maint;
+      }
       d.setUTCMonth(d.getUTCMonth() + 1);
     }
   }
@@ -215,7 +243,12 @@ export default async function RentalIncomePage({ searchParams }: { searchParams:
                   {properties.map((p) => {
                     const c = sum(p.id, [ym]); d += c.due; r += c.received;
                     const short = c.due - c.received > 1;
-                    return <td key={p.id} className={`px-3 text-right num ${short ? 'text-err' : ''}`}>{c.due === 0 && c.received === 0 ? '—' : <>{formatRupee(c.received)}<span className="text-ink-mute text-[11px]"> / {formatRupee(c.due)}</span></>}</td>;
+                    const notYet = short && !!c.dueBy && c.dueBy >= today;
+                    const exp = data.get(p.id)?.get(ym)?.expected;
+                    if (c.due === 0 && c.received === 0 && exp) {
+                      return <td key={p.id} className="px-3 text-right text-ink-mute"><div className="text-[11px]">not billed yet</div><div className="num text-[11px]">{formatRupee(exp)}</div></td>;
+                    }
+                    return <td key={p.id} className={`px-3 text-right num ${short ? (notYet ? 'text-ink-mute' : 'text-err') : ''}`}>{c.due === 0 && c.received === 0 ? '—' : <>{formatRupee(c.received)}<span className="text-ink-mute text-[11px]"> / {formatRupee(c.due)}</span>{notYet && <div className="text-[10px] text-ink-mute">due {formatDay(c.dueBy!)}</div>}</>}</td>;
                   })}
                   <td className="px-3 text-right num font-medium">{formatRupee(r)}</td>
                   <td className="px-3 text-right num text-ink-mute">{formatRupee(d)}</td>
@@ -230,7 +263,7 @@ export default async function RentalIncomePage({ searchParams }: { searchParams:
             </tr>
           </tbody>
         </table>
-        <p className="px-4 py-2 text-[11px] text-ink-mute">Red = not fully received. Commercial amounts are rent + maintenance from RN/ bills (without GST).</p>
+        <p className="px-4 py-2 text-[11px] text-ink-mute">Red = late (not fully received after its due date). Grey = not due yet or not billed yet. Commercial amounts are rent + maintenance from RN/ bills (without GST).</p>
       </div>
 
       <div className="card overflow-x-auto">
