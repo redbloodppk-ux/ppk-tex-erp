@@ -42,6 +42,9 @@ type NonWorkingReason = Database['public']['Enums']['non_working_reason'];
 
 interface Employee {
   id: number;
+  /** Loaded for every employee; inactive ones only show on dates where they
+   *  already have attendance saved (11-Dec-2026). */
+  status?: string;
   code: string;
   full_name: string;
   role: string;
@@ -129,7 +132,18 @@ export default function AttendanceMarkPage() {
   const [otherShiftMissing, setOtherShiftMissing] = useState(false);
   const [roleFilter, setRoleFilter] = useState<string>('all');
 
-  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [allEmployees, setAllEmployees] = useState<Employee[]>([]);
+  // Employees with attendance already saved on the open date/shift, as a
+  // stable string key ("3,17,23") so re-setting the same list is a no-op.
+  const [dayEmpKey, setDayEmpKey] = useState<string>('');
+  // Active employees, plus anyone now inactive who has attendance saved on
+  // this date - so an old day still shows everyone who was marked on it.
+  const employees = useMemo<Employee[]>(() => {
+    const onDay = new Set(dayEmpKey ? dayEmpKey.split(',').map(Number) : []);
+    return allEmployees
+      .filter((e) => e.status === 'active' || onDay.has(e.id))
+      .map((e) => (e.status === 'active' ? e : { ...e, full_name: `${e.full_name} (inactive)` }));
+  }, [allEmployees, dayEmpKey]);
   const [statusByEmp, setStatusByEmp] = useState<Record<number, AttendanceStatus>>({});
   // CORR-A7 in/out time per employee. Stored as "HH:MM" or null.
   const [inTimeByEmp, setInTimeByEmp] = useState<Record<number, string | null>>({});
@@ -225,8 +239,7 @@ export default function AttendanceMarkPage() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error: err } = await (supabase as any)
         .from('employee')
-        .select('id, code, full_name, role, default_shift, attendance_required, default_sheds')
-        .eq('status', 'active')
+        .select('id, code, full_name, role, default_shift, attendance_required, default_sheds, status')
         .order('full_name');
       if (!active) return;
       if (err) {
@@ -244,7 +257,7 @@ export default function AttendanceMarkPage() {
           : [],
       }));
       // attendance_required defaults to true; only hide ones explicitly false.
-      setEmployees(all.filter((e) => e.attendance_required !== false));
+      setAllEmployees(all.filter((e) => e.attendance_required !== false));
     })();
     return () => {
       active = false;
@@ -313,6 +326,7 @@ export default function AttendanceMarkPage() {
       // is re-run.
       entries = (ent ?? []) as unknown as EntryRow[];
     }
+    setDayEmpKey(Array.from(new Set(entries.map((e) => Number(e.employee_id)))).sort((a, b) => a - b).join(','));
 
     // Cover answers already confirmed for this shift.
     const nextCover: Record<string, { outcome: 'covered' | 'wound_ahead'; coveredBy: number | null }> = {};
