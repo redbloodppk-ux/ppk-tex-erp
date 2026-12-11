@@ -44,6 +44,7 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
 
   let months: Array<{ month: string; rent_due: number; maint_due: number; rent_paid: number; maint_paid: number; due_date: string }> = [];
   let bills: Array<{ id: number; invoice_no: string; invoice_date: string; total: number; amount_paid: number; balance: number }> = [];
+  let partyPays: Array<{ id: number; payment_no: string; payment_date: string; amount: number; ledger: { name: string } | null; alloc: Array<{ amount: number; invoice: { invoice_no: string } | null }> | null }> = [];
   if (isHome) {
     const { data } = await sb.rpc('fn_rental_months', { p_property: id });
     months = ((data ?? []) as typeof months).map((m) => ({ ...m, rent_due: Number(m.rent_due), maint_due: Number(m.maint_due), rent_paid: Number(m.rent_paid), maint_paid: Number(m.maint_paid) }))
@@ -52,6 +53,13 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
     const { data } = await sb.from('invoice').select('id, invoice_no, invoice_date, total, amount_paid, balance')
       .eq('party_id', p.party_id).like('invoice_no', 'RN/%').neq('status', 'cancelled').order('invoice_date', { ascending: false }).limit(200);
     bills = (data ?? []) as typeof bills;
+    // Money received from this party on the Payments page (against RN/ bills
+    // or not yet allocated). Shared by all shops of the party.
+    const { data: payRows } = await sb.from('payment')
+      .select('id, payment_no, payment_date, amount, ledger:mode_ledger_id ( name ), alloc:payment_allocation ( amount, invoice:invoice_id ( invoice_no ) )')
+      .eq('party_id', p.party_id).eq('direction', 'in').eq('status', 'active')
+      .gte('payment_date', p.start_date).order('payment_date', { ascending: false }).limit(200);
+    partyPays = (payRows ?? []) as typeof partyPays;
   }
   const rcpts = (receipts ?? []) as Array<{ id: number; receipt_date: string; for_month: string | null; kind: string; amount: number; mode: string | null; notes: string | null; dest: { name: string } | null; be: { entry_no: string } | null }>;
   const hist = (history ?? []) as Array<{ effective_from: string; rent_amount: number; maintenance_amount: number; notes: string | null }>;
@@ -142,8 +150,37 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
             </div>
           )}
 
+          {!isHome && p.party_id && (
+            <div className="card overflow-x-auto">
+              <div className="px-4 py-2 border-b border-line text-sm font-semibold">Payments received (Payments page)</div>
+              <table className="w-full text-sm">
+                <thead className="text-[11px] text-ink-mute"><tr><th className="text-left px-3 py-2">Date</th><th className="text-left px-3">Payment</th><th className="text-right px-3">Amount</th><th className="text-left px-3">Into</th><th className="text-left px-3">Against bill</th></tr></thead>
+                <tbody>
+                  {partyPays.map((r) => {
+                    const used = (r.alloc ?? []).reduce((t, a) => t + Number(a.amount), 0);
+                    const extra = Number(r.amount) - used;
+                    return (
+                      <tr key={r.id} className="border-t border-line/60">
+                        <td className="px-3 py-1.5">{formatDay(r.payment_date)}</td>
+                        <td className="px-3">{r.payment_no}</td>
+                        <td className="px-3 text-right num">{formatRupee(r.amount)}</td>
+                        <td className="px-3">{r.ledger?.name === 'CASH' ? 'Cash' : r.ledger?.name ?? ''}</td>
+                        <td className="px-3 text-xs">
+                          {(r.alloc ?? []).map((a) => `${a.invoice?.invoice_no ?? ''} ${formatRupee(a.amount)}`).join(', ')}
+                          {extra > 0.5 && <span className="text-ink-mute">{(r.alloc ?? []).length ? ' + ' : ''}{formatRupee(extra)} not against a bill (cash part / water)</span>}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {partyPays.length === 0 && <tr><td colSpan={5} className="px-3 py-4 text-ink-mute">No payments from this party on the Payments page yet.</td></tr>}
+                </tbody>
+              </table>
+              {siblings.length > 0 && <p className="px-4 py-2 text-[11px] text-ink-mute">Same list on every shop of this party — one payment covers all its shops.</p>}
+            </div>
+          )}
+
           <div className="card overflow-x-auto">
-            <div className="px-4 py-2 border-b border-line text-sm font-semibold flex justify-between"><span>Payments received</span><span className="num text-ink-mute">Rent + maint: {formatRupee(totalReceived)}</span></div>
+            <div className="px-4 py-2 border-b border-line text-sm font-semibold flex justify-between"><span>{isHome ? 'Payments received' : 'Earlier payments (notebook / before the app)'}</span><span className="num text-ink-mute">Rent + maint: {formatRupee(totalReceived)}</span></div>
             <table className="w-full text-sm">
               <thead className="text-[11px] text-ink-mute"><tr><th className="text-left px-3 py-2">Date</th><th className="text-left px-3">For</th><th className="text-left px-3">Month</th><th className="text-right px-3">Amount</th><th className="text-left px-3">Mode</th><th className="text-left px-3">Notes</th><th /></tr></thead>
               <tbody>
