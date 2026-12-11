@@ -501,6 +501,11 @@ export function WageEntryForm({ employees, initial }: WageEntryFormProps): React
     if (initial) return;
     if (employeeId === lastEmpRef.current) return;
     lastEmpRef.current = employeeId;
+    // An amount the form filled in for the PREVIOUS employee (e.g. a winder's
+    // computed wage) must not carry over to the next one. A typed amount stays.
+    // (autoFilledRef stays true so the new employee's own prefill, if any,
+    // can still fill the box in the same render.)
+    if (autoFilledRef.current) setAmount('');
     if (isLoomShiftWeaver) setKind('same_day');
     else if (kind === 'same_day') setKind('settlement');
     // eslint-disable-next-line react-hooks/exhaustive-deps
