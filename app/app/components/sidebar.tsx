@@ -11,7 +11,7 @@ import {
   FileBarChart, Bell, Settings, BookCheck, UserCog, Landmark,
   Factory, Disc3, Layers, Warehouse, Gauge, Calendar,
   ChevronRight, FileText, Info, PanelLeftClose, PanelLeftOpen, HandCoins, AlarmClock,
-  NotebookPen, ArrowLeftRight, Cylinder, Building2,
+  NotebookPen, ArrowLeftRight, Cylinder, Building2, PiggyBank,
 } from 'lucide-react';
 import { BrandLogo } from './brand-logo';
 
@@ -118,6 +118,8 @@ const NAV: NavItem[] = [
   { href: '/app/expenses',         label: 'Expenses',           icon: Wallet,          group: 'finance',    roles: ['owner','accounts','auditor'] },
   { href: '/app/rentals',          label: 'Rentals',            icon: Building2,       group: 'finance',    roles: ['owner','accounts','auditor'] },
   { href: '/app/bank-entries',     label: 'Bank Entries',       icon: BookCheck,       group: 'finance',    roles: ['owner','accounts','auditor'] },
+  // Chit funds — auctions + "best time to bid". PPK, 2026-12-11.
+  { href: '/app/chits',            label: 'Chits',              icon: PiggyBank,       group: 'finance',    roles: ['owner','accounts','auditor'] },
   { href: '/app/tds',              label: 'TDS Payable',        icon: Landmark,        group: 'finance',    roles: ['owner','accounts','auditor'] },
 
   // Insights
