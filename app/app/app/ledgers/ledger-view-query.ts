@@ -209,6 +209,14 @@ export async function fetchLedgerView(
   if (startDate) tenancyQ = tenancyQ.gte('deposit_returned_date', startDate);
   if (endDate)   tenancyQ = tenancyQ.lte('deposit_returned_date', endDate);
 
+  // Capital purchases booked to this ASSET ledger (migration 344), e.g. a
+  // machine bought on a general purchase — a debit (inflow) here.
+  let assetGpQ = sb.from('general_purchase')
+    .select('id, bill_no, bill_date, total, description, supplier:supplier_party_id ( name )')
+    .eq('asset_ledger_id', numericId).eq('status', 'active');
+  if (startDate) assetGpQ = assetGpQ.gte('bill_date', startDate);
+  if (endDate)   assetGpQ = assetGpQ.lte('bill_date', endDate);
+
   let expensesSrcQ = sb.from('expense_entry')
     .select('id, pay_date, amount, category, notes')
     .eq('source_ledger_id', numericId);
@@ -326,7 +334,7 @@ export async function fetchLedgerView(
     .eq('id', numericId)
     .maybeSingle();
 
-  const [wagesRes, expensesRes, wagesSrcRes, expensesSrcRes, loanSrcRes, bankRes, openingLedgerRes, loanRepayRes, rentalRes, tenancyRes] = await Promise.all([wagesQ, expensesQ, wagesSrcQ, expensesSrcQ, loanSrcQ, bankQ, openingLedgerQ, loanRepayQ, rentalQ, tenancyQ]);
+  const [wagesRes, expensesRes, wagesSrcRes, expensesSrcRes, loanSrcRes, bankRes, openingLedgerRes, loanRepayRes, rentalRes, tenancyRes, assetGpRes] = await Promise.all([wagesQ, expensesQ, wagesSrcQ, expensesSrcQ, loanSrcQ, bankQ, openingLedgerQ, loanRepayQ, rentalQ, tenancyQ, assetGpQ]);
   if (wagesRes.error)    throw new Error(wagesRes.error.message);
   if (expensesRes.error) throw new Error(expensesRes.error.message);
   if (wagesSrcRes.error)    throw new Error(wagesSrcRes.error.message);
@@ -480,6 +488,21 @@ export async function fetchLedgerView(
       mode:         'Loan repaid',
       reference:    l.notes ?? null,
       inflow:       Number(l.amount ?? 0),
+      outflow:      0,
+    });
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const g of ((assetGpRes?.data ?? []) as any[])) {
+    all.push({
+      key:          `asset-gp-${g.id}`,
+      source:       'bill',
+      bill_kind:    'general_purchase',
+      date:         g.bill_date,
+      voucher:      `GP/${g.bill_no}`,
+      counterparty: g.supplier?.name ?? 'General purchase',
+      mode:         'Asset purchase',
+      reference:    g.description ?? null,
+      inflow:       Number(g.total ?? 0),
       outflow:      0,
     });
   }
