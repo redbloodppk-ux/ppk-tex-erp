@@ -18,7 +18,7 @@
  * Register-only: there is NO payment tracking here. The bill simply
  * lands in the Purchase Register for the right GST period.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Loader2, Save, Trash2, RotateCcw, Plus, X } from 'lucide-react';
@@ -51,6 +51,8 @@ export interface GeneralPurchaseInitial {
   status?: string;
   /** Payable to the supplier (outstanding / payments / contra). Migration 335. */
   track_payment?: boolean;
+  /** Capital purchase (machine etc.): the asset ledger it belongs to. Migration 344. */
+  asset_ledger_id?: number | null;
   amount_paid?: number | string;
   items?: GeneralPurchaseItemInitial[];
 }
@@ -99,7 +101,15 @@ export function GeneralPurchaseForm({ initial, parties }: Props): React.ReactEle
     taxable: initial?.taxable != null ? String(initial.taxable) : '',
     gst_pct: initial?.gst_pct != null ? String(initial.gst_pct) : '0',
     track_payment: initial?.track_payment === true,
+    asset_ledger_id: initial?.asset_ledger_id != null ? String(initial.asset_ledger_id) : '',
   });
+  // Fixed-asset ledgers (PLANT & MACHINERY ...) for capital purchases.
+  const [assetLedgers, setAssetLedgers] = useState<Array<{ id: number; name: string }>>([]);
+  useEffect(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (supabase as any).from('ledger').select('id, name, type:type_id!inner ( name )').eq('type.name', 'FIXED ASSET').order('name')
+      .then(({ data }: { data: Array<{ id: number; name: string }> | null }) => setAssetLedgers((data ?? []).map((l) => ({ id: l.id, name: l.name }))));
+  }, [supabase]);
   // Optional line items. While any rows exist, Taxable auto-fills with
   // the item total; with no rows the operator types taxable directly.
   const [items, setItems] = useState<ItemRow[]>(() =>
@@ -243,6 +253,7 @@ export function GeneralPurchaseForm({ initial, parties }: Props): React.ReactEle
       total: base,
       round_off: effectiveRoundOff,
       track_payment: form.track_payment,
+      asset_ledger_id: form.asset_ledger_id ? Number(form.asset_ledger_id) : null,
     };
 
     // Item rows to persist (amount & gst_amount are generated columns).
@@ -374,6 +385,17 @@ export function GeneralPurchaseForm({ initial, parties }: Props): React.ReactEle
           </span>
         </span>
       </label>
+
+      {/* Capital purchase -> asset ledger (migration 344). */}
+      <div className="rounded-md border border-line bg-cloud/30 p-3">
+        <label className="label">Asset ledger (only for a machine / equipment)</label>
+        <select className="input" value={form.asset_ledger_id}
+          onChange={(e) => setForm({ ...form, asset_ledger_id: e.target.value })}>
+          <option value="">Not an asset (spares, services, goods)</option>
+          {assetLedgers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </select>
+        <p className="text-[11px] text-ink-mute mt-1">Pick PLANT &amp; MACHINERY when you buy a loom, dobby or other machine — the bill then shows in that ledger as an asset.</p>
+      </div>
 
       {/* Optional line items — while rows exist, Taxable auto-fills with the item total. */}
       <div>
