@@ -174,7 +174,7 @@ export default async function CashBookReport({
             <ChevronRight className="w-4 h-4" />
           </span>
         )}
-        <span className="text-xs text-ink-mute ml-1">{fmtDate(date)}</span>
+        <span className="text-sm font-semibold text-brand ml-1">{fmtDate(date)}</span>
       </div>
 
       {error && (
