@@ -10,8 +10,8 @@ import {
   XAxis, YAxis, Tooltip, ReferenceLine, Cell,
 } from 'recharts';
 
-const INDIGO  = '#4f46e5';
-const AMBER   = '#f59e0b';
+const INDIGO  = '#1B274A'; // PPK navy
+const AMBER   = '#F38C2B'; // PPK orange
 const EMERALD = '#10b981';
 const ROSE    = '#e11d48';
 
@@ -71,7 +71,7 @@ export function EfficiencyCharts({
         <div className="h-56">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={trend} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EDE3D0" />
               <XAxis dataKey="label" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={14} />
               <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
               <Tooltip
@@ -107,7 +107,7 @@ export function EfficiencyCharts({
         <div className="h-56">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={trend} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EDE3D0" />
               <XAxis dataKey="label" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={14} />
               <YAxis domain={[0, (max: number) => Math.max(100, Math.ceil(max / 10) * 10)]} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
               <Tooltip
@@ -157,7 +157,7 @@ export function EfficiencyCharts({
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={shedTotals} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EDE3D0" />
                 <XAxis dataKey="name" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
                 <YAxis domain={[0, (max: number) => Math.max(100, Math.ceil(max / 10) * 10)]} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
                 <Tooltip
@@ -173,7 +173,7 @@ export function EfficiencyCharts({
                 />
                 <Bar dataKey="actualEfficiencyPct" radius={[5, 5, 0, 0]} maxBarSize={44} label={{ position: 'top', fontSize: 10, formatter: (v: number) => `${v.toFixed(0)}%` }}>
                   {shedTotals.map((s, i) => (
-                    <Cell key={s.name} fill="#8b5cf6" fillOpacity={1 - i * 0.15} />
+                    <Cell key={s.name} fill="#2A3A6B" fillOpacity={1 - i * 0.15} />
                   ))}
                 </Bar>
               </BarChart>

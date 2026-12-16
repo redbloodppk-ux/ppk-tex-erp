@@ -111,9 +111,9 @@ async function fetchAll<T>(
   return out;
 }
 
-const INDIGO  = '#4f46e5';
+const INDIGO  = '#1B274A'; // PPK navy
 const EMERALD = '#10b981';
-const AMBER   = '#f59e0b';
+const AMBER   = '#F38C2B'; // PPK orange
 
 interface TooltipEntry { value?: number | string; payload?: DayPoint | ShedPoint | WeaverPoint }
 
@@ -357,7 +357,7 @@ export function ProductionAnalytics(): React.ReactElement {
                         <stop offset="100%" stopColor={INDIGO} stopOpacity={0.55} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EDE3D0" />
                     <XAxis dataKey="label" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={18} />
                     <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
                     <Tooltip
@@ -384,7 +384,7 @@ export function ProductionAnalytics(): React.ReactElement {
                         <stop offset="100%" stopColor={EMERALD} stopOpacity={0.03} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EDE3D0" />
                     <XAxis dataKey="label" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={18} />
                     <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
                     <Tooltip
@@ -403,7 +403,7 @@ export function ProductionAnalytics(): React.ReactElement {
               <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={sheds} margin={{ top: 4, right: 4, left: -18, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EDE3D0" />
                     <XAxis dataKey="name" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
                     <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
                     <Tooltip
@@ -419,7 +419,7 @@ export function ProductionAnalytics(): React.ReactElement {
                     />
                     <Bar dataKey="utilisation" radius={[5, 5, 0, 0]} maxBarSize={44} label={{ position: 'top', fontSize: 10, formatter: (v: number) => `${v}%` }}>
                       {sheds.map((s, i) => (
-                        <Cell key={s.name} fill="#8b5cf6" fillOpacity={1 - i * 0.15} />
+                        <Cell key={s.name} fill="#2A3A6B" fillOpacity={1 - i * 0.15} />
                       ))}
                     </Bar>
                   </BarChart>
@@ -436,7 +436,7 @@ export function ProductionAnalytics(): React.ReactElement {
               <div style={{ height: Math.max(120, topWeavers.length * 30) }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={topWeavers} layout="vertical" margin={{ top: 0, right: 40, left: 8, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e5e7eb" />
+                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#EDE3D0" />
                     <XAxis type="number" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
                     <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
                     <Tooltip
@@ -445,7 +445,7 @@ export function ProductionAnalytics(): React.ReactElement {
                     />
                     <Bar dataKey="metres" radius={[0, 5, 5, 0]} maxBarSize={18} label={{ position: 'right', fontSize: 10, formatter: (v: number) => v.toLocaleString('en-IN') }}>
                       {topWeavers.map((w, i) => (
-                        <Cell key={w.name} fill={i === 0 ? AMBER : '#fbbf24'} fillOpacity={1 - i * 0.06} />
+                        <Cell key={w.name} fill={i === 0 ? AMBER : '#F7B36B'} fillOpacity={1 - i * 0.06} />
                       ))}
                     </Bar>
                   </BarChart>
