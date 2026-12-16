@@ -894,8 +894,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         ? `today +${Math.round(cashDayIn).toLocaleString('en-IN')} / −${Math.round(cashDayOut).toLocaleString('en-IN')}`
         : 'no cash today',
     }] : []),
-    { label: 'Outstanding Receivable (Rs)', value: formatRupee(totalOutstanding + totalJobworkReceivable, { compact: true }), icon: Receipt, href: '/app/invoices', tone: 'from-rose-500 to-orange-500' },
-    { label: 'Outstanding Payable (Rs)',    value: formatRupee(totalPayable,     { compact: true }), icon: Truck,   href: '/app/payments?direction=out', tone: 'from-violet-500 to-fuchsia-500' },
+    { label: 'Outstanding Receivable (Rs)', value: formatRupee(totalOutstanding + totalJobworkReceivable, { compact: true }), icon: Receipt, href: '/app/invoices', tone: 'from-indigo-500 to-indigo' },
+    { label: 'Outstanding Payable (Rs)',    value: formatRupee(totalPayable,     { compact: true }), icon: Truck,   href: '/app/payments?direction=out', tone: 'from-indigo to-indigo-700' },
   ];
 
   // Frequent-entry shortcuts — surface the screens the operator opens
@@ -903,8 +903,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const quickEntries: Array<{ label: string; sub: string; href: string; icon: typeof Wallet; tone: string }> = [
     { label: 'Payment',     sub: 'Customer / supplier receipt',  href: '/app/payments',              icon: Wallet,        tone: 'from-emerald-500 to-teal-500' },
     { label: 'Wages',       sub: 'Weaver / staff payout',        href: '/app/wages',                 icon: ClipboardList, tone: 'from-amber-500 to-yellow-500' },
-    { label: 'Bank Entry',  sub: 'Cash / bank ledger',           href: '/app/bank-entries',          icon: Landmark,      tone: 'from-indigo to-violet' },
-    { label: 'Shift Log',   sub: 'Loom production for a shift',  href: '/app/production/shift-log',  icon: ClockArrowUp,  tone: 'from-rose-500 to-orange-500' },
+    { label: 'Bank Entry',  sub: 'Cash / bank ledger',           href: '/app/bank-entries',          icon: Landmark,      tone: 'from-indigo-500 to-indigo' },
+    { label: 'Shift Log',   sub: 'Loom production for a shift',  href: '/app/production/shift-log',  icon: ClockArrowUp,  tone: 'from-brand to-brand-600' },
   ];
 
   return (
@@ -953,7 +953,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             href={t.href}
             className={`px-4 py-2 text-sm font-semibold rounded-t-lg border-b-2 -mb-px transition-colors ${
               tab === t.key
-                ? 'border-indigo text-indigo bg-indigo-50/60'
+                ? 'border-brand text-indigo bg-brand-50/70'
                 : 'border-transparent text-ink-soft hover:text-ink hover:bg-haze'
             }`}
           >

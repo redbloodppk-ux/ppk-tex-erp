@@ -130,7 +130,7 @@ export function Topbar({
             onClick={() => setMenuOpen(o => !o)}
             className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[var(--topbar-hover)]"
           >
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo to-violet text-white flex items-center justify-center text-xs font-bold">
+            <div className="w-8 h-8 rounded-full bg-indigo text-sandal ring-2 ring-brand/70 flex items-center justify-center text-xs font-bold">
               {initials}
             </div>
             <div className="hidden sm:block text-left leading-tight">
