@@ -981,7 +981,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
       {tab === 'overview' && (
       <>
-      <section className="grid grid-cols-2 gap-3">
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {cards.map(c => (
           <Link
             key={c.label}
