@@ -24,16 +24,22 @@ export interface ThemeConfig {
   pageBg: string;
   /** Whole-app root font size in pixels (16 = default). */
   fontPx: number;
+  /** Optional accent for the selected sidebar item (Navy & Sandal: orange). */
+  sidebarActiveBg?: string;
+  sidebarActiveFg?: string;
 }
 
-/** Factory default — indigo rail + white text look. */
+/** Factory default (PPK brand, Dec 2026) — navy rail, sandal text, orange
+ *  selected item, sandal top bar, warm off-white page. */
 export const DEFAULT_THEME: ThemeConfig = {
-  sidebarBg: '#6366f1',
-  sidebarFg: '#ffffff',
-  topbarBg: '#ffffff',
-  topbarFg: '#0f172a',
-  pageBg: '#f8fafc',
+  sidebarBg: '#1B274A',
+  sidebarFg: '#E7D7BA',
+  topbarBg: '#E7D7BA',
+  topbarFg: '#1B274A',
+  pageBg: '#FAF6EE',
   fontPx: 16,
+  sidebarActiveBg: '#F38C2B',
+  sidebarActiveFg: '#1B274A',
 };
 
 export interface ThemePreset {
@@ -45,9 +51,21 @@ export interface ThemePreset {
 /** One-tap palettes. The first one is the factory default. */
 export const THEME_PRESETS: ReadonlyArray<ThemePreset> = [
   {
+    id: 'navy-sandal',
+    name: 'Navy & Sandal (PPK)',
+    theme: { ...DEFAULT_THEME },
+  },
+  {
     id: 'indigo-white',
     name: 'Indigo & White',
-    theme: { ...DEFAULT_THEME },
+    theme: {
+      sidebarBg: '#6366f1',
+      sidebarFg: '#ffffff',
+      topbarBg: '#ffffff',
+      topbarFg: '#0f172a',
+      pageBg: '#f8fafc',
+      fontPx: 16,
+    },
   },
   {
     id: 'midnight',
@@ -111,7 +129,10 @@ export const THEME_PRESETS: ReadonlyArray<ThemePreset> = [
   },
 ];
 
-export const THEME_STORAGE_KEY = 'ppk_theme_v1';
+// v2 (Dec 2026): bumped so every device moves to the new Navy & Sandal
+// default once. Only the text size is carried over from v1.
+export const THEME_STORAGE_KEY = 'ppk_theme_v2';
+const OLD_THEME_STORAGE_KEY = 'ppk_theme_v1';
 
 /** Smallest / largest root font the slider allows. */
 export const FONT_MIN = 13;
@@ -157,7 +178,8 @@ export function applyTheme(t: ThemeConfig): void {
   root.style.setProperty('--sidebar-bg', t.sidebarBg);
   root.style.setProperty('--sidebar-fg', t.sidebarFg);
   root.style.setProperty('--sidebar-hover', sb.hover);
-  root.style.setProperty('--sidebar-active', sb.active);
+  root.style.setProperty('--sidebar-active', t.sidebarActiveBg ?? sb.active);
+  root.style.setProperty('--sidebar-active-fg', t.sidebarActiveFg ?? 'inherit');
   root.style.setProperty('--topbar-bg', t.topbarBg);
   root.style.setProperty('--topbar-fg', t.topbarFg);
   root.style.setProperty('--topbar-hover', tb.hover);
@@ -170,7 +192,11 @@ export function loadTheme(): ThemeConfig {
   if (typeof window === 'undefined') return { ...DEFAULT_THEME };
   try {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_THEME };
+    if (!raw) {
+      const old = window.localStorage.getItem(OLD_THEME_STORAGE_KEY);
+      const oldFont = old ? Number((JSON.parse(old) as Partial<ThemeConfig>).fontPx) : NaN;
+      return { ...DEFAULT_THEME, fontPx: Number.isFinite(oldFont) ? clampFont(oldFont) : DEFAULT_THEME.fontPx };
+    }
     const parsed = JSON.parse(raw) as Partial<ThemeConfig>;
     return {
       sidebarBg: parsed.sidebarBg ?? DEFAULT_THEME.sidebarBg,
@@ -179,6 +205,8 @@ export function loadTheme(): ThemeConfig {
       topbarFg: parsed.topbarFg ?? DEFAULT_THEME.topbarFg,
       pageBg: parsed.pageBg ?? DEFAULT_THEME.pageBg,
       fontPx: clampFont(Number(parsed.fontPx ?? DEFAULT_THEME.fontPx)),
+      sidebarActiveBg: parsed.sidebarActiveBg,
+      sidebarActiveFg: parsed.sidebarActiveFg,
     };
   } catch {
     return { ...DEFAULT_THEME };

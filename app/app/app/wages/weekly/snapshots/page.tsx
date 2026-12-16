@@ -161,7 +161,7 @@ export default async function SnapshotsIndexPage(): Promise<React.ReactElement> 
               <div className="flex items-center gap-4 mt-3 pt-2 border-t border-line/40">
                 <Link
                   href={`/app/wages/weekly?week=${r.week_start}`}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700"
                 >
                   Open <ArrowUpRight className="w-3 h-3" />
                 </Link>
@@ -210,7 +210,7 @@ export default async function SnapshotsIndexPage(): Promise<React.ReactElement> 
                     <td className="px-3 py-2 text-right">
                       <Link
                         href={`/app/wages/weekly?week=${r.week_start}`}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"
                       >
                         Open <ArrowUpRight className="w-3 h-3" />
                       </Link>

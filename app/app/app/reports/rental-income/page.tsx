@@ -216,7 +216,7 @@ export default async function RentalIncomePage({ searchParams }: { searchParams:
         {(fys.length ? fys : [curFy]).map((y) => (
           <Link key={y} href={`/app/reports/rental-income?fy=${y}`} className={y === fy ? 'btn-primary !py-1 !px-3 text-xs' : 'btn-secondary !py-1 !px-3 text-xs'}>FY {fyLabel(y)}</Link>
         ))}
-        <Link href="/app/rentals" className="ml-auto text-sm text-brand hover:underline">Rentals →</Link>
+        <Link href="/app/rentals" className="ml-auto text-sm text-brand-700 hover:underline">Rentals →</Link>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
@@ -276,7 +276,7 @@ export default async function RentalIncomePage({ searchParams }: { searchParams:
           <tbody>
             {properties.map((p) => (
               <tr key={p.id} className="border-t border-line/60">
-                <td className="px-3 py-1.5"><Link href={`/app/rentals/${p.id}`} className="text-brand hover:underline">{p.name}</Link> <span className="text-[11px] text-ink-mute">{p.kind === 'home' ? 'Home' : 'Commercial'}</span></td>
+                <td className="px-3 py-1.5"><Link href={`/app/rentals/${p.id}`} className="text-brand-700 hover:underline">{p.name}</Link> <span className="text-[11px] text-ink-mute">{p.kind === 'home' ? 'Home' : 'Commercial'}</span></td>
                 {[...fys].reverse().map((y) => {
                   const c = sum(p.id, allYms.filter((ym) => fyOf(`${ym}-01`) === y));
                   return <td key={y} className="px-3 text-right num">{c.due === 0 && c.received === 0 ? '—' : <>{formatRupee(c.received)}<span className="text-ink-mute text-[11px]"> / {formatRupee(c.due)}</span></>}</td>;

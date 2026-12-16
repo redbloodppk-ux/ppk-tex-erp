@@ -23,10 +23,16 @@ const config: Config = {
         haze: '#f8fafc',
         cloud: '#f1f5f9',
         line: '#e2e8f0',
-        // Brand
+        // PPK brand (Dec 2026): navy / sandal / orange
+        brand: { DEFAULT: '#F38C2B', 50: '#FEF3E7', 100: '#FDE3C6', 600: '#D9731A', 700: '#B85E12' },
+        navy:  { DEFAULT: '#1B274A', 600: '#141D38' },
+        sandal:{ DEFAULT: '#E7D7BA', 50: '#FAF6EE', 100: '#F3EADB' },
+        // Brand (legacy indigo, still used by some module accents)
+        // Re-pointed to PPK navy shades (Dec 2026) so every existing indigo
+        // accent - links, badges, PIN screen, selected options - matches.
         indigo: {
-          DEFAULT: '#6366f1',
-          50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
+          DEFAULT: '#1B274A',
+          50: '#EEF0F6', 100: '#DDE1EC', 500: '#2A3A6B', 600: '#1B274A', 700: '#141D38',
         },
         violet: {
           DEFAULT: '#8b5cf6',
@@ -64,7 +70,7 @@ const config: Config = {
         drawer: '-16px 0 64px rgba(15,23,42,0.18)',
       },
       backgroundImage: {
-        'brand-gradient': 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #f59e0b 100%)',
+        'brand-gradient': 'linear-gradient(135deg, #1B274A 0%, #2A3A6B 55%, #F38C2B 100%)',
         'glass': 'linear-gradient(180deg, rgba(255,255,255,0.7), rgba(255,255,255,0.4))',
       },
       transitionTimingFunction: {

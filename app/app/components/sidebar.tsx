@@ -224,7 +224,7 @@ function NavBody({
   // menu (SidebarMobile), which sets --sidebar-bg / --sidebar-fg on its
   // container, so text + icons inherit and items only need tint overlays.
   const itemBase = 'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors';
-  const itemActive = 'bg-[var(--sidebar-active)]';
+  const itemActive = 'bg-[var(--sidebar-active)] text-[color:var(--sidebar-active-fg)] font-semibold';
   const itemIdle = 'hover:bg-[var(--sidebar-hover)]';
   const iconActiveCls = '';
   const iconIdleCls = '';
@@ -522,7 +522,7 @@ function Flyout({
                 onClick={onNavigate}
                 className={cn(
                   'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition-colors',
-                  active ? 'bg-[var(--sidebar-active)]' : 'hover:bg-[var(--sidebar-hover)]',
+                  active ? 'bg-[var(--sidebar-active)] text-[color:var(--sidebar-active-fg)] font-semibold' : 'hover:bg-[var(--sidebar-hover)]',
                 )}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -593,7 +593,7 @@ function DesktopNav({ role, collapsed }: { role: Role; collapsed: boolean }) {
   // panel (set on the SidebarDesktop container), so items only need hover /
   // active background tints, which are derived from --sidebar-bg brightness.
   const idleItem = 'hover:bg-[var(--sidebar-hover)]';
-  const activeItem = 'bg-[var(--sidebar-active)]';
+  const activeItem = 'bg-[var(--sidebar-active)] text-[color:var(--sidebar-active-fg)] font-semibold';
   const idleIcon = '';
   const activeIcon = '';
 

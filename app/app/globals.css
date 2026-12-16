@@ -21,14 +21,15 @@
      and pre-painted by a tiny inline script in the root layout to avoid a
      colour flash on load. The values below are the factory defaults and
      match the default indigo + white look. */
-  --sidebar-bg: #6366f1;
-  --sidebar-fg: #ffffff;
+  --sidebar-bg: #1B274A;
+  --sidebar-fg: #E7D7BA;
   --sidebar-hover: rgba(255, 255, 255, 0.14);
-  --sidebar-active: rgba(255, 255, 255, 0.24);
-  --topbar-bg: #ffffff;
-  --topbar-fg: #0f172a;
+  --sidebar-active: #F38C2B;
+  --sidebar-active-fg: #1B274A;
+  --topbar-bg: #E7D7BA;
+  --topbar-fg: #1B274A;
   --topbar-hover: rgba(15, 23, 42, 0.06);
-  --page-bg: #f8fafc;
+  --page-bg: #FAF6EE;
 
   /* Whole-app text size. The slider in Settings writes this; because all
      Tailwind sizes are rem-based, changing the root font-size scales the
@@ -54,6 +55,7 @@
   body { min-height: 100vh; }
   h1, h2, h3, h4, h5, h6 {
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    color: #1B274A; /* PPK navy */
     letter-spacing: -0.01em;
   }
   /* Numbers + codes */
@@ -87,7 +89,7 @@
     @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all duration-200 ease-smooth;
   }
   .btn-primary {
-    @apply btn bg-indigo text-white shadow-emboss hover:bg-indigo-600 active:scale-[0.98];
+    @apply btn bg-brand text-white shadow-emboss hover:bg-brand-600 active:scale-[0.98];
   }
   .btn-secondary {
     @apply btn bg-paper text-ink border border-line hover:bg-cloud active:scale-[0.98];
@@ -99,7 +101,7 @@
     @apply px-2.5 py-1 text-xs;
   }
   .input {
-    @apply w-full px-3 py-2 rounded-lg border border-line bg-paper text-sm focus:outline-none focus:ring-2 focus:ring-indigo/30 focus:border-indigo;
+    @apply w-full px-3 py-2 rounded-lg border border-line bg-paper text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand;
   }
   .input-sm {
     @apply px-2 py-1 text-xs;

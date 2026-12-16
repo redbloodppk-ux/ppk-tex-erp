@@ -133,7 +133,7 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
                 <tbody>
                   {bills.map((b) => (
                     <tr key={b.id} className="border-t border-line/60">
-                      <td className="px-3 py-1.5"><Link className="text-brand hover:underline" href={`/app/invoices/${b.id}`}>{b.invoice_no}</Link></td>
+                      <td className="px-3 py-1.5"><Link className="text-brand-700 hover:underline" href={`/app/invoices/${b.id}`}>{b.invoice_no}</Link></td>
                       <td className="px-3">{formatDay(b.invoice_date)}</td>
                       <td className="px-3 text-right num">{formatRupee(b.total)}</td>
                       <td className="px-3 text-right num">{formatRupee(b.amount_paid)}</td>
@@ -145,7 +145,7 @@ export default async function RentalDetailPage({ params }: { params: Promise<{ i
               </table>
               <p className="px-4 py-2 text-[11px] text-ink-mute">
                 Commercial rent is billed from Invoices → Rental bill, and received through Payments.
-                {siblings.length > 0 && <> These bills cover all shops of this party (also {siblings.map((x, i) => <span key={x.id}>{i > 0 ? ', ' : ''}<Link className="text-brand hover:underline" href={`/app/rentals/${x.id}`}>{x.name}</Link></span>)}); the pending amount is shown on the first shop.</>}
+                {siblings.length > 0 && <> These bills cover all shops of this party (also {siblings.map((x, i) => <span key={x.id}>{i > 0 ? ', ' : ''}<Link className="text-brand-700 hover:underline" href={`/app/rentals/${x.id}`}>{x.name}</Link></span>)}); the pending amount is shown on the first shop.</>}
               </p>
             </div>
           )}
