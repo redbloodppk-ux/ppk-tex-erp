@@ -79,7 +79,8 @@ export default async function InvoicesPage({
       vendor:ledger_id     ( name, phone ),
       jobwork_party:jobwork_party_id ( name, phone, whatsapp ),
       party_name,
-      original_invoice_id
+      original_invoice_id,
+      lines:invoice_line ( rate, uom, gst_rate_pct )
     `, { count: 'exact' })
     .order('invoice_date', { ascending: false })
     .order('id', { ascending: false })
@@ -249,6 +250,7 @@ export default async function InvoicesPage({
 
               <div className="flex items-end justify-between mt-2">
                 <div className="text-xs text-ink-soft">
+                  <div>Rate: <span className="num">{saleRate(inv.lines)}</span></div>
                   <div>Taxable: <span className="num">{Number(inv.taxable_value).toFixed(2)}</span></div>
                   <div>GST: <span className="num">{gst.toFixed(2)}</span></div>
                   {!isReturn && (
@@ -312,6 +314,7 @@ export default async function InvoicesPage({
                 <th className="text-left  px-2.5 py-2.5">Type</th>
                 <th className="text-left  px-2.5 py-2.5">Date</th>
                 <th className="text-left  px-2.5 py-2.5">Party</th>
+                <th className="text-right px-2.5 py-2.5 hidden md:table-cell">Rate</th>
                 <th className="text-right px-2.5 py-2.5 hidden md:table-cell">Taxable</th>
                 <th className="text-right px-2.5 py-2.5 hidden lg:table-cell">GST</th>
                 <th className="text-right px-2.5 py-2.5">Total</th>
@@ -369,6 +372,7 @@ export default async function InvoicesPage({
                         )
                       )}
                     </td>
+                    <td className="px-2.5 py-2.5 text-right num hidden md:table-cell whitespace-nowrap">{saleRate(inv.lines)}</td>
                     <td className="px-2.5 py-2.5 text-right num hidden md:table-cell">{Number(inv.taxable_value).toFixed(2)}</td>
                     <td className="px-2.5 py-2.5 text-right num hidden lg:table-cell">{gst.toFixed(2)}</td>
                     {/* Bill total shown rounded — matches the figure
@@ -413,7 +417,7 @@ export default async function InvoicesPage({
                 );
               }) : (
                 <tr>
-                  <td colSpan={10} className="px-2.5 py-10 text-center text-sm text-ink-soft">
+                  <td colSpan={11} className="px-2.5 py-10 text-center text-sm text-ink-soft">
                     No invoices in this view yet.{' '}
                     <Link
                       href={activeTab === 'jobwork_invoice'
@@ -440,4 +444,17 @@ export default async function InvoicesPage({
       />
     </div>
   );
+}
+
+
+/** Sale rate(s) of an invoice's lines: "48.00/m", or "47.50–52.00/m" when
+ *  the lines differ. Lines with no rate (e.g. exempt maintenance) are skipped. */
+function saleRate(lines: Array<{ rate: number | string | null; uom: string | null }> | null | undefined): string {
+  const rows = (lines ?? []).filter((l) => Number(l.rate) > 0);
+  if (rows.length === 0) return '—';
+  const rates = rows.map((l) => Number(l.rate));
+  const lo = Math.min(...rates), hi = Math.max(...rates);
+  const units = Array.from(new Set(rows.map((l) => (l.uom ?? '').trim().toLowerCase()).filter(Boolean)));
+  const u = units.length === 1 ? `/${units[0] === 'mtr' || units[0] === 'metre' || units[0] === 'meter' ? 'm' : units[0]}` : '';
+  return lo === hi ? `${lo.toFixed(2)}${u}` : `${lo.toFixed(2)}–${hi.toFixed(2)}${u}`;
 }
